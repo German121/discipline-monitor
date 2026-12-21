@@ -1,0 +1,45 @@
+name: Проверка приложения
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'screenshots/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Установка зависимостей
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Проверка модели и видео
+        run: python -m unittest discover -s tests -v
+      - name: Проверка страниц Streamlit в Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium --only-shell
+          python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8501/_stcore/health
+          python tests/check_ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pages
+          path: ui-test/*.png
+          retention-days: 5
+          if-no-files-found: ignore
