@@ -1,0 +1,280 @@
+"""Проектная работа № 6, часть 2. Запуск из корня проекта — streamlit run app.py."""
+
+import json
+import logging
+import os
+from pathlib import Path
+
+import cv2
+import streamlit as st
+from modules.detector import LABELS, ROOT, Detector
+from modules.faces import face_model
+from modules.interface import downloads, journal, registry
+from modules.reports import clock
+from modules.tracker import Settings
+from modules.worker import Monitor
+from streamlit_webrtc import WebRtcMode, webrtc_streamer
+
+st.set_page_config(
+    page_title="Мониторинг занятия",
+    page_icon=":material/center_focus_strong:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+st.markdown(
+    "<style>" + (ROOT / "style.css").read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True
+)
+ss = st.session_state
+for key, value in {"students": {}, "form_id": 0, "run_id": 0, "monitor": None}.items():
+    if key not in ss:
+        ss[key] = value
+
+
+@st.cache_resource(show_spinner=False)
+def load_detector():
+    cv2.setNumThreads(1)
+    return Detector()
+
+
+@st.cache_resource(show_spinner=False)
+def load_faces(dim):
+    return face_model(dim)
+
+
+def reset():
+    if ss.monitor:
+        ss.monitor.clear()
+        ss.monitor = None
+    ss.pop("files", None)
+    ss.run_id += 1
+
+
+def start(source, settings, upload, address):
+    model = None
+    if ss.students:
+        dim = next(iter(ss.students.values())).vector.size
+        with st.spinner("Подготовка модели лиц. При первом запуске загружаются веса…"):
+            model = load_faces(dim)
+    with st.spinner("Подготовка детектора…"):
+        monitor = Monitor(load_detector(), settings, model, ss.students, source)
+    if source == "Файл":
+        path = monitor.folder / ("input" + Path(upload.name).suffix.lower())
+        with path.open("wb") as dest:
+            dest.write(upload.getbuffer())
+    reset()
+    ss.monitor = monitor
+    if source != "Камера":
+        monitor.launch(path if source == "Файл" else address.strip())
+
+
+def inputs(locked):
+    with st.sidebar:
+        st.markdown('<div class="brand"><b>◉</b> Наблюдение</div>', unsafe_allow_html=True)
+        st.markdown("##### Источник видео")
+        source = st.radio(
+            "Источник",
+            ["Файл", "Ссылка", "Камера"],
+            horizontal=True,
+            disabled=locked,
+            label_visibility="collapsed",
+        )
+        st.divider()
+        st.markdown("##### Параметры детекции")
+        conf = st.slider(
+            "Уверенность YOLO",
+            0.10,
+            1.0,
+            0.10,
+            0.05,
+            disabled=locked,
+            help="Чем выше порог, тем меньше слабых срабатываний попадает в журнал.",
+        )
+        minimum = st.slider("Минимальная длительность, с", 0.0, 5.0, 2.0, 0.25, disabled=locked)
+        buffer = st.slider("Запись после события, с", 1, 30, 2, disabled=locked)
+        stride = st.slider(
+            "Проверять каждый N-й кадр",
+            1,
+            5,
+            4,
+            disabled=locked,
+            help="Промежуточные кадры сохраняются в роликах с исходной скоростью.",
+        )
+        threshold = st.slider(
+            "Сходство лиц",
+            0.0,
+            1.0,
+            0.363,
+            0.001,
+            format="%.3f",
+            disabled=locked,
+            help="Косинусное сходство. При слабом совпадении имя остаётся неизвестным.",
+        )
+        st.markdown("##### Типы нарушений")
+        cs = st.columns(2, gap="small")
+        enabled = tuple(
+            k for i, (k, v) in enumerate(LABELS.items()) if cs[i % 2].checkbox(v, True, disabled=locked)
+        )
+        st.divider()
+        hide = st.toggle(
+            "Скрыть изображение",
+            disabled=source == "Камера",
+            help="На экране остаются рамки без исходного видео. Выгрузки содержат кадры.",
+        )
+        if st.button(
+            "Очистить журнал",
+            icon=":material/delete_outline:",
+            width="stretch",
+            disabled=locked or ss.monitor is None,
+        ):
+            reset()
+            st.rerun()
+        st.caption("Запускайте мониторинг с согласия участников. Результаты требуют проверки.")
+    return (
+        source,
+        Settings(conf, buffer, stride, minimum, threshold, enabled),
+        hide and source != "Камера",
+    )
+
+
+def camera(run):
+    servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
+    if os.getenv("MONITOR_ICE"):
+        servers = json.loads(os.environ["MONITOR_ICE"])
+    webrtc_streamer(
+        key=f"lesson_camera_{ss.run_id}",
+        mode=WebRtcMode.SENDRECV,
+        desired_playing_state=True,
+        video_frame_callback=run.callback,
+        on_video_ended=run.finish,
+        rtc_configuration={"iceServers": servers},
+        media_stream_constraints={
+            "video": {
+                "width": {"ideal": 960},
+                "height": {"ideal": 540},
+                "frameRate": {"ideal": 18, "max": 25},
+            },
+            "audio": False,
+        },
+        async_processing=True,
+        translations={
+            "start": "Включить камеру",
+            "stop": "Остановить",
+            "select_device": "Выбрать камеру",
+            "device_ask_permission": "Разрешите доступ к камере в браузере.",
+            "device_access_denied": "Браузер не разрешил доступ к камере.",
+            "device_not_available": "Камера недоступна.",
+        },
+    )
+
+
+def preview(state, hidden):
+    if state and state["image"]:
+        st.empty().image(state["hidden"] if hidden else state["image"], width="stretch")
+        if state["total"]:
+            st.progress(min(1.0, state["frames"] / state["total"]))
+        info = f"{clock(state['t'])}   ·   {state['frames']:,} кадров".replace(",", " ")
+        if state["total"]:
+            info += f"   ·   {min(100, 100 * state['frames'] / state['total']):.0f}%"
+        st.caption(info + "   ·   " + state["status"])
+    elif state and state["running"]:
+        st.info(state["status"] + "…")
+    else:
+        st.markdown(
+            """<div class="screen">
+          <svg width="62" height="56" viewBox="0 0 62 56" fill="none" aria-hidden="true">
+          <path d="M4 19V6H18 M44 6H58V19 M4 37V50H18 M44 50H58V37" stroke="#85c6b0"
+           stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M25 18L41 28L25 38Z" fill="#bfedda"/></svg>
+          <strong>Область просмотра</strong><span>После запуска здесь появятся кадры с отметками модели</span>
+          </div>""",
+            unsafe_allow_html=True,
+        )
+
+
+def panel(source, cfg, hidden, locked):
+    run = ss.monitor
+    a, b = st.columns([1.65, 1], gap="large")
+    with a:
+        st.markdown("#### Видео")
+        upload, address = None, ""
+        if source == "Файл":
+            upload = st.file_uploader(
+                "Видео занятия",
+                type=["mp4", "avi", "mov", "mkv"],
+                key="lesson_file",
+                disabled=locked,
+                label_visibility="collapsed",
+            )
+        elif source == "Ссылка":
+            address = st.text_input(
+                "Ссылка на файл или трансляцию",
+                placeholder="https://…/lesson.mp4  или  rtsp://…",
+                disabled=locked,
+                max_chars=2048,
+            )
+        else:
+            st.caption("Камера включится после запуска и разрешения браузера. Звук не записывается.")
+        ready = (
+            upload is not None
+            if source == "Файл"
+            else bool(address.strip())
+            if source == "Ссылка"
+            else True
+        )
+        if not cfg.classes:
+            st.warning("Отметьте хотя бы один тип события.")
+        x, y = st.columns([1.55, 1])
+        if x.button(
+            "Начать заново" if run and not locked else "Запустить",
+            type="primary",
+            width="stretch",
+            icon=":material/play_arrow:",
+            disabled=locked or not ready or not cfg.classes,
+            help="Новый запуск заменяет предыдущий журнал. Сохраните нужные файлы заранее.",
+        ):
+            try:
+                start(source, cfg, upload, address)
+                st.rerun()
+            except Exception as exc:
+                logging.getLogger(__name__).error("Ошибка обработки (%s)", type(exc).__name__)
+                st.error(
+                    "Не удалось подготовить модели. Проверьте папку models и доступ к сети для первой загрузки."
+                )
+        if y.button("Остановить", icon=":material/stop:", width="stretch", disabled=not locked):
+            run.cancel()
+            st.rerun()
+        if source == "Камера" and locked:
+            camera(run)
+
+    left_slot, right_slot = a.empty(), b.empty()
+
+    @st.fragment(run_every=0.45 if locked else None)
+    def refresh():
+        state = run.snapshot() if run else None
+        if locked and not state["running"]:
+            st.rerun()
+        with left_slot.container():
+            if not (source == "Камера" and locked):
+                preview(state, hidden)
+            if state and state["error"]:
+                st.error(state["error"])
+        with right_slot.container():
+            journal(state["events"] if state else [], run.settings.classes if run else cfg.classes)
+
+    refresh()
+    if not locked and run and run.frames:
+        downloads(run, run.events, hidden)
+
+
+active = ss.monitor is not None and ss.monitor.running
+source, cfg, hidden = inputs(active)
+st.markdown(
+    '<div class="kicker">ПРОЕКТНАЯ РАБОТА № 6 &nbsp; / &nbsp; ЧАСТЬ 2</div>', unsafe_allow_html=True
+)
+st.title("Мониторинг дисциплины на занятиях")
+st.caption(f"YOLO26n   ·   ONNX Runtime   ·   CPU   ·   Участников в базе — {len(ss.students)}")
+main, faces = st.tabs(["Мониторинг", "База лиц"])
+with main:
+    panel(source, cfg, hidden, active)
+with faces:
+    registry(active, load_faces)
