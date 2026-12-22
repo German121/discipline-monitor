@@ -1,17 +1,22 @@
 """Тест интерфейса для GitHub Actions. Запускается на пустом сеансе локального приложения."""
 
+import re
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 import cv2
 import numpy as np
-
 from playwright.sync_api import expect, sync_playwright
 
 out = Path("ui-test")
 out.mkdir(exist_ok=True)
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    browser = p.chromium.launch(
+        args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
+    )
     page = browser.new_page(viewport={"width": 1540, "height": 1080}, locale="ru-RU")
     page.goto("http://127.0.0.1:8501")
     try:
@@ -25,17 +30,22 @@ with sync_playwright() as p:
         expect(page.get_by_text("Регистрация", exact=True)).to_be_visible()
         expect(page.get_by_role("button", name="Загрузить базу")).to_be_disabled()
         expect(page.get_by_test_id("stException")).to_have_count(0)
-        page.evaluate("Promise.all(document.getAnimations().filter(x => x.effect.getTiming().iterations < Infinity).map(x => x.finished.catch(() => {})))")
+        page.evaluate(
+            "Promise.all(document.getAnimations().filter(x => x.effect.getTiming().iterations < Infinity).map(x => x.finished.catch(() => {})))"
+        )
         page.screenshot(path=out / "database.png", animations="disabled")
         page.get_by_role("tab", name="Пример результата").click()
         expect(page.get_by_text("Проверка по сценарию", exact=True)).to_be_visible()
         expect(page.get_by_test_id("stDataFrame").first).to_be_visible()
         expect(page.get_by_test_id("stException")).to_have_count(0)
         page.evaluate("Promise.all([...document.images].map(im => im.decode()))")
-        page.wait_for_function("""() => {
+        page.wait_for_function(
+            """() => {
             const table = document.querySelector('[data-testid="stDataFrame"]');
             return table && table.getBoundingClientRect().width > 400;
-        }""", timeout=15000)
+        }""",
+            timeout=15000,
+        )
         page.screenshot(path=out / "example.png", animations="disabled")
         page.get_by_role("tab", name="Мониторинг").click()
 
@@ -56,9 +66,30 @@ with sync_playwright() as p:
         page.get_by_role("button", name="Очистить журнал").click()
         expect(page.get_by_text("Область просмотра", exact=True)).to_be_visible(timeout=15000)
         page.get_by_text("Ссылка", exact=True).first.click()
-        expect(page.get_by_placeholder("https://", exact=False)).to_be_visible()
+        link = page.get_by_placeholder("https://", exact=False)
+        expect(link).to_be_visible()
+        # Отдаём этот же файл с временного HTTP-сервера внутри тестового окружения.
+        handler = partial(SimpleHTTPRequestHandler, directory=str(out))
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as http:
+            Thread(target=http.serve_forever, daemon=True).start()
+            try:
+                link.fill(f"http://127.0.0.1:{http.server_port}/empty.avi")
+                link.press("Enter")
+                page.get_by_role("button", name="Запустить").click(timeout=15000)
+                expect(page.get_by_text("Отчёт и фрагменты", exact=True)).to_be_visible(timeout=30000)
+                expect(page.get_by_text("36 кадров", exact=False)).to_be_visible()
+            finally:
+                http.shutdown()
+        page.get_by_role("button", name="Очистить журнал").click()
+        expect(page.get_by_text("Область просмотра", exact=True)).to_be_visible(timeout=15000)
         page.get_by_text("Камера", exact=True).first.click()
-        expect(page.get_by_role("button", name="Запустить")).to_be_enabled()
+        # Chromium передаёт WebRTC синтетическую тестовую картинку без доступа к устройствам пользователя.
+        page.get_by_role("button", name="Запустить").click(timeout=15000)
+        expect(page.get_by_text(re.compile(r"Камера включена.*Кадров — [1-9]"))).to_be_visible(
+            timeout=40000
+        )
+        page.get_by_role("button", name="Остановить").first.click()
+        expect(page.get_by_text("Отчёт и фрагменты", exact=True)).to_be_visible(timeout=20000)
         expect(page.get_by_test_id("stException")).to_have_count(0)
     except Exception:
         page.screenshot(path=out / "error.png")

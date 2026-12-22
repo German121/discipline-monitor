@@ -255,7 +255,12 @@ def panel(source, cfg, hidden, locked):
         if locked and not state["running"]:
             st.rerun()
         with left_slot.container():
-            if not (source == "Камера" and locked):
+            if source == "Камера" and locked:
+                if state["frames"]:
+                    st.caption(f"Камера включена · {clock(state['t'])} · Кадров — {state['frames']}")
+                else:
+                    st.caption("Ожидание камеры. Проверьте разрешение на видео в браузере.")
+            else:
                 preview(state, hidden)
             if state and state["error"]:
                 st.error(state["error"])
