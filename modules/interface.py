@@ -6,7 +6,7 @@ from collections import Counter
 import pandas as pd
 import streamlit as st
 
-from .detector import LABELS
+from .detector import LABELS, ROOT
 from .faces import UNKNOWN, check_name, dump_db, read_db, register
 from .reports import clock, csv_report, package, word_report
 from .timeline import COLORS, timeline
@@ -170,6 +170,54 @@ def journal(events, selected):
             f'<div class="bar"><span>{LABELS[k]}</span><div><i style="width:{counts[k] * 100 / high:.2f}%;background:{COLORS[k]}"></i></div><b>{counts[k]}</b></div>'
         )
     st.markdown("".join(parts), unsafe_allow_html=True)
+
+
+def example():
+    """Обезличенные результаты завершённого прогона, отдельно от журнала текущего сеанса."""
+    st.markdown("#### Проверка по сценарию")
+    st.caption(
+        "Пример по одной постановочной записи. Сохранённые результаты не меняются при настройке детектора."
+    )
+    path = ROOT / "screenshots"
+    st.image((path / "timeline.svg").read_text(encoding="utf-8"), width="stretch")
+    rows = [
+        ("Еда", 0.0, 19.4, 0.0, 15.808),
+        ("Телефон", 45.75, 55.0, 45.952, 54.672),
+        ("Напиток", 89.9, 98.8, 90.576, 93.392),
+        ("Сон", 131.25, 150.25, 130.784, 150.352),
+        ("Еда", 197.5, 239.75, 199.664, 239.327),
+    ]
+    table = []
+    for label, a, b, c, d in rows:
+        intersection = max(0, min(b, d) - max(a, c))
+        union = (b - a) + (d - c) - intersection
+        table.append(
+            {
+                "Тип": label,
+                "Сценарий": f"{clock(a)} – {clock(b)}",
+                "Журнал": f"{clock(c)} – {clock(d)}",
+                "tIoU": round(intersection / union, 3),
+            }
+        )
+    left, right = st.columns([1.55, 1], gap="large")
+    with left:
+        st.markdown("#### Пять эпизодов за 5 минут 25 секунд")
+        st.dataframe(
+            pd.DataFrame(table),
+            hide_index=True,
+            width="stretch",
+            column_config={"tIoU": st.column_config.NumberColumn(format="%.3f")},
+        )
+        st.caption(
+            "tIoU показывает, какую долю объединения интервалов занимает их пересечение. "
+            "Наименьшее совпадение у напитка. В журнал попали 2,82 из 8,90 секунды."
+        )
+    with right:
+        st.markdown("#### Кадр с отметкой модели")
+        st.image(str(path / "detection.jpg"), width="stretch")
+        st.caption(
+            "Для показа включён режим «Скрыть изображение». Видны только рамка и уверенность YOLO."
+        )
 
 
 def downloads(run, events, hidden):

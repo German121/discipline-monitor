@@ -10,7 +10,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 import cv2
 
 EXTENSIONS = (".mp4", ".mkv", ".mov", ".avi")
-LIMIT = 512 * 1024 * 1024
+LIMIT = 500 * 1024 * 1024
 
 
 def validate_url(value):
@@ -58,7 +58,7 @@ def download_video(value, path, stop):
                 if not block:
                     break
                 if dest.tell() + len(block) > LIMIT:
-                    raise ValueError("Размер видео превышает 512 МБ.")
+                    raise ValueError("Размер видео превышает 500 МБ.")
                 dest.write(block)
     except OSError as exc:
         raise ValueError("Скачать видео не удалось. Проверьте ссылку и доступ к файлу.") from exc

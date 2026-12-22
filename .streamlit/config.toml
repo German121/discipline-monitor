@@ -7,7 +7,7 @@ textColor = "#182C2B"
 font = "sans"
 
 [server]
-maxUploadSize = 512
+maxUploadSize = 500
 headless = true
 enableXsrfProtection = true
 enableCORS = true

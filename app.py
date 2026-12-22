@@ -9,7 +9,7 @@ import cv2
 import streamlit as st
 from modules.detector import LABELS, ROOT, Detector
 from modules.faces import face_model
-from modules.interface import downloads, journal, registry
+from modules.interface import downloads, example, journal, registry
 from modules.reports import clock
 from modules.tracker import Settings
 from modules.worker import Monitor
@@ -202,6 +202,7 @@ def panel(source, cfg, hidden, locked):
                 "Видео занятия",
                 type=["mp4", "avi", "mov", "mkv"],
                 key="lesson_file",
+                max_upload_size=500,
                 disabled=locked,
                 label_visibility="collapsed",
             )
@@ -273,8 +274,10 @@ st.markdown(
 )
 st.title("Мониторинг дисциплины на занятиях")
 st.caption(f"YOLO26n   ·   ONNX Runtime   ·   CPU   ·   Участников в базе — {len(ss.students)}")
-main, faces = st.tabs(["Мониторинг", "База лиц"])
+main, faces, sample = st.tabs(["Мониторинг", "База лиц", "Пример результата"])
 with main:
     panel(source, cfg, hidden, active)
 with faces:
     registry(active, load_faces)
+with sample:
+    example()

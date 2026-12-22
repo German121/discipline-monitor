@@ -2,6 +2,9 @@
 
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 from playwright.sync_api import expect, sync_playwright
 
 out = Path("ui-test")
@@ -23,7 +26,30 @@ with sync_playwright() as p:
         expect(page.get_by_role("button", name="Загрузить базу")).to_be_disabled()
         expect(page.get_by_test_id("stException")).to_have_count(0)
         page.screenshot(path=out / "database.png", animations="disabled")
+        page.get_by_role("tab", name="Пример результата").click()
+        expect(page.get_by_text("Проверка по сценарию", exact=True)).to_be_visible()
+        expect(page.get_by_test_id("stDataFrame").first).to_be_visible()
+        expect(page.get_by_test_id("stException")).to_have_count(0)
+        page.evaluate("Promise.all([...document.images].map(im => im.decode()))")
+        page.screenshot(path=out / "example.png", animations="disabled")
         page.get_by_role("tab", name="Мониторинг").click()
+
+        # Чтение тестового видео от загрузки в браузере до получения журнала.
+        sample = out / "empty.avi"
+        writer = cv2.VideoWriter(str(sample), cv2.VideoWriter_fourcc(*"MJPG"), 12.0, (320, 180))
+        for _ in range(36):
+            writer.write(np.full((180, 320, 3), 90, np.uint8))
+        writer.release()
+        page.locator('input[type="file"]').first.set_input_files(sample)
+        page.get_by_role("button", name="Запустить").click(timeout=20000)
+        expect(page.get_by_text("Отчёт и фрагменты", exact=True)).to_be_visible(timeout=45000)
+        expect(page.get_by_test_id("stException")).to_have_count(0)
+        with page.expect_download(timeout=15000) as export:
+            page.get_by_text("Журнал CSV", exact=True).click()
+        assert export.value.suggested_filename == "journal.csv"
+        assert "Длительность" in export.value.path().read_text(encoding="utf-8-sig")
+        page.get_by_role("button", name="Очистить журнал").click()
+        expect(page.get_by_text("Область просмотра", exact=True)).to_be_visible(timeout=15000)
         page.get_by_text("Ссылка", exact=True).first.click()
         expect(page.get_by_placeholder("https://", exact=False)).to_be_visible()
         page.get_by_text("Камера", exact=True).first.click()

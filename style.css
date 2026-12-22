@@ -1,13 +1,22 @@
 [data-testid="stMainBlockContainer"] {padding-top:3.6rem; max-width:1560px; padding-bottom:4rem}
-[data-testid="stSidebarUserContent"] {padding-top:1.6rem}
+[data-testid="stSidebarUserContent"] {padding-top:1rem}
+[data-testid="stSidebar"] [data-testid="stRadio"] {padding:.5rem 0 .1rem}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {display:grid;grid-template-columns:1fr 1fr 1fr}
+[data-testid="stSidebar"] [data-testid="stRadio"] p {font-size:.82rem}
+[data-testid="stSidebar"] [data-testid="stRadio"] label {padding:0!important;min-width:0}
 [data-testid="stSidebar"] .stVerticalBlock {gap:.63rem}
-[data-testid="stSidebar"] hr {margin:.4rem 0}
+[data-testid="stSidebar"] hr {margin:.72rem 0}
 [data-testid="stSidebar"] [data-testid="stSlider"] {margin-bottom:-.3rem}
-[data-testid="stSidebar"] h5 {font-size:1rem; padding:0}
-[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {column-gap:.75rem;row-gap:.25rem}
+[data-testid="stSidebar"] h5 {font-size:1rem; padding:.1rem 0 .3rem}
+[data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {column-gap:.25rem;row-gap:.25rem}
 [data-testid="stSidebar"] [data-testid="stRadio"] label {margin-right:0}
 h1 {font-size:clamp(1.65rem,2.5vw,2.35rem)!important;letter-spacing:-.035em;padding:0!important}
-h4 {letter-spacing:-.015em;font-size:1.18rem!important;padding:0!important}
+h4 {letter-spacing:-.015em;font-size:1.18rem!important;padding:0 0 .55rem!important}
+[data-testid="stMain"] h3 {font-size:1.45rem;letter-spacing:-.02em}
+[data-testid="stMain"] h5 {padding-top:.35rem}
+[data-testid="stMain"] [data-testid="stCaptionContainer"] {margin:.3rem 0}
+[data-testid="stMain"] [data-testid="stTabs"] {margin-top:.38rem}
+[data-testid="stMain"] [data-testid="stFileUploader"] {margin-bottom:.15rem}
 .kicker {font-size:.70rem;font-weight:700;letter-spacing:.14em;color:#116953}
 .brand {font-size:1.25rem;font-weight:730;letter-spacing:-.025em;margin:.3rem 0 .85rem}
 .brand b {color:#08735b;margin-right:.3rem;font-size:1.4rem}
@@ -17,8 +26,8 @@ h4 {letter-spacing:-.015em;font-size:1.18rem!important;padding:0!important}
 .screen strong {font-size:1.1rem;margin-top:.5rem}
 .screen span {color:#c4d6d1;font-size:.87rem;line-height:1.35}
 .empty {border:1px dashed #bacac5;border-radius:.7rem;padding:1.55rem 1rem;text-align:center;
-    color:#4e6661;font-size:.9rem;line-height:1.55;background:#fafcfb}
-.counters {display:flex;gap:.55rem}
+    color:#4e6661;font-size:.9rem;line-height:1.55;background:#fafcfb;margin-bottom:.75rem}
+.counters {display:flex;gap:.55rem;margin-bottom:.75rem}
 .counters>div {display:flex;flex:1;flex-direction:column;gap:.25rem;border-radius:.65rem;
     padding:.7rem .85rem;background:#f1f6f4;overflow-wrap:anywhere}
 .counters strong {font-size:1.6rem;line-height:1.25;font-weight:650;font-variant-numeric:tabular-nums}
