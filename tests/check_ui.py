@@ -25,12 +25,17 @@ with sync_playwright() as p:
         expect(page.get_by_text("Регистрация", exact=True)).to_be_visible()
         expect(page.get_by_role("button", name="Загрузить базу")).to_be_disabled()
         expect(page.get_by_test_id("stException")).to_have_count(0)
+        page.evaluate("Promise.all(document.getAnimations().filter(x => x.effect.getTiming().iterations < Infinity).map(x => x.finished.catch(() => {})))")
         page.screenshot(path=out / "database.png", animations="disabled")
         page.get_by_role("tab", name="Пример результата").click()
         expect(page.get_by_text("Проверка по сценарию", exact=True)).to_be_visible()
         expect(page.get_by_test_id("stDataFrame").first).to_be_visible()
         expect(page.get_by_test_id("stException")).to_have_count(0)
         page.evaluate("Promise.all([...document.images].map(im => im.decode()))")
+        page.wait_for_function("""() => {
+            const table = document.querySelector('[data-testid="stDataFrame"]');
+            return table && table.getBoundingClientRect().width > 400;
+        }""", timeout=15000)
         page.screenshot(path=out / "example.png", animations="disabled")
         page.get_by_role("tab", name="Мониторинг").click()
 
