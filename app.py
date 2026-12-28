@@ -281,7 +281,10 @@ def panel(source, cfg, hidden, locked, direct):
                 if state["frames"]:
                     st.caption(f"Камера включена · {clock(state['t'])} · Кадров — {state['frames']}")
                 else:
-                    st.caption("Ожидание камеры. Проверьте разрешение на видео в браузере.")
+                    if direct:
+                        st.caption("Ожидание камеры. Проверьте разрешение на видео в браузере.")
+                    else:
+                        st.caption("Если видео не появляется, нажмите «Остановить» и выберите «Через Streamlit».")
             else:
                 preview(state, hidden)
             if state and state["error"]:

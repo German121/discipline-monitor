@@ -2,6 +2,7 @@
 [data-testid="stSidebarUserContent"] {padding-top:1rem}
 [data-testid="stSidebar"] [data-testid="stRadio"] {padding:.5rem 0 .1rem}
 [data-testid="stSidebar"] [data-testid="stRadio"] [role="radiogroup"] {display:grid;grid-template-columns:1fr 1fr 1fr}
+[data-testid="stSidebar"] [role="radiogroup"]:not(:has(label:nth-of-type(3))) {grid-template-columns: 1.6fr 1fr}
 [data-testid="stSidebar"] [data-testid="stRadio"] p {font-size:.82rem}
 [data-testid="stSidebar"] [data-testid="stRadio"] label {padding:0!important;min-width:0}
 [data-testid="stSidebar"] .stVerticalBlock {gap:.63rem}

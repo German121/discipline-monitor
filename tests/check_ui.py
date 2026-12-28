@@ -91,9 +91,11 @@ with sync_playwright() as p:
         ).to_be_visible(timeout=30000)
         page.get_by_role("button", name="Остановить").first.click()
         expect(page.get_by_text("Отчёт и фрагменты", exact=True)).to_be_visible(timeout=20000)
+        expect(page.locator(".viewer video")).to_have_count(0)
         page.get_by_role("button", name="Очистить журнал").click()
         expect(page.get_by_text("Область просмотра", exact=True)).to_be_visible(timeout=15000)
         page.get_by_text("WebRTC", exact=True).click()
+        expect(page.get_by_role("slider").nth(3)).to_have_attribute("aria-valuenow", "4", timeout=10000)
         page.get_by_role("button", name="Запустить").click(timeout=15000)
         expect(page.get_by_text(re.compile(r"Камера включена.*Кадров — [1-9]"))).to_be_visible(
             timeout=40000
