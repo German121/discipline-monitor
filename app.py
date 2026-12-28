@@ -7,7 +7,8 @@ from pathlib import Path
 
 import cv2
 import streamlit as st
-from modules.detector import LABELS, ROOT, Detector
+from modules.detector import LABELS, ROOT
+from modules.fusion import ClassroomDetector
 from modules.faces import face_model
 from modules.interface import downloads, example, journal, registry
 from modules.reports import clock
@@ -33,7 +34,7 @@ for key, value in {"students": {}, "form_id": 0, "run_id": 0, "monitor": None}.i
 @st.cache_resource(show_spinner=False)
 def load_detector():
     cv2.setNumThreads(1)
-    return Detector()
+    return ClassroomDetector()
 
 
 @st.cache_resource(show_spinner=False)
@@ -93,13 +94,13 @@ def inputs(locked):
         st.divider()
         st.markdown("##### Параметры детекции")
         conf = st.slider(
-            "Уверенность YOLO",
+            "Порог для предметов",
             0.10,
             1.0,
-            0.10,
+            0.30,
             0.05,
             disabled=locked,
-            help="Чем выше порог, тем меньше слабых срабатываний попадает в журнал.",
+            help="Оценка учитывает детектор и проверку предмета. Увеличьте порог при ложных срабатываниях.",
         )
         minimum = st.slider(
             "Минимальная длительность, с",
@@ -239,7 +240,7 @@ def panel(source, cfg, hidden, locked, direct):
         else:
             st.caption(
                 "Нажмите «Запустить» и разрешите камеру. Покажите предмет на уровне груди "
-                "на 3–5 секунд. Кадры передаются серверу для обработки. Звук отключён."
+                "на 3–5 секунд. Человек отмечается отдельно от событий. Кадры передаются серверу для обработки. Звук отключён."
             )
         ready = (
             upload is not None
@@ -290,7 +291,10 @@ def panel(source, cfg, hidden, locked, direct):
         with left_slot.container():
             if source == "Камера" and locked:
                 if state["frames"]:
-                    st.caption(f"Камера включена · {clock(state['t'])} · Кадров — {state['frames']}")
+                    st.caption(
+                        f"Камера включена · {clock(state['t'])} · Кадров — {state['frames']} "
+                        f"· Людей в кадре — {state['people']}"
+                    )
                 else:
                     if direct:
                         st.caption("Ожидание камеры. Проверьте разрешение на видео в браузере.")
@@ -316,7 +320,7 @@ st.markdown(
     '<div class="kicker">ПРОЕКТНАЯ РАБОТА № 6 &nbsp; / &nbsp; ЧАСТЬ 2</div>', unsafe_allow_html=True
 )
 st.title("Мониторинг дисциплины на занятиях")
-st.caption(f"YOLO26n   ·   ONNX Runtime   ·   CPU   ·   Участников в базе — {len(ss.students)}")
+st.caption(f"YOLO26s + YOLO26n   ·   MobileNetV3   ·   Лиц в базе — {len(ss.students)}")
 main, faces, sample = st.tabs(["Мониторинг", "База лиц", "Пример результата"])
 with main:
     panel(source, cfg, hidden, active, direct)

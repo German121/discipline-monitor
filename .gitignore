@@ -18,6 +18,8 @@ database/
 gallery/
 models/*.onnx
 !models/best.onnx
+!models/coco.onnx
+!models/objects.onnx
 *.part
 *.pt
 .pytest_cache/

@@ -99,11 +99,11 @@ def word_report(run, events):
 
     doc.add_heading("Журнал наблюдения за занятием", 1)
     doc.add_paragraph(
-        f"{run.source}   ·   {clock(run.t)}   ·   Кадров — {run.frames}   ·   Проверок YOLO26n — {run.inferences}"
+        f"{run.source}   ·   {clock(run.t)}   ·   Кадров — {run.frames}   ·   Проверок кадра — {run.inferences}"
     )
     s = run.settings
     doc.add_paragraph(
-        f"Порог уверенности {s.confidence:.2f}. Шаг по кадрам — {s.stride}. "
+        f"Порог для предметов {s.confidence:.2f}. Шаг по кадрам — {s.stride}. "
         f"Минимальная длительность — {s.minimum:g} с. Буфер в конце — {s.buffer} с. "
         f"Порог сходства лиц — {s.similarity:.3f}."
     )
@@ -161,7 +161,7 @@ def word_report(run, events):
         p.add_run(e.person).bold = True
         if e.similarity is not None:
             p.add_run(f"   ·   Сходство {e.similarity:.3f}")
-        p.add_run(f"   ·   Уверенность детектора {e.score:.0%}")
+        p.add_run(f"   ·   Оценка модели {e.score:.0%}")
         p = doc.add_paragraph()
         picture(p, e.snapshot, 11.5, 6.45)
         if e.portrait:

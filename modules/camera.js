@@ -10,12 +10,12 @@ export default function camera({ parentElement, data, setTriggerValue }) {
         for (const mark of data.marks) {
             const [x, y, r, b] = mark.box;
             ctx.lineWidth = 3;
-            ctx.strokeStyle = "#54efb2";
+            ctx.strokeStyle = mark.person ? "#86cbff" : "#54efb2";
             ctx.strokeRect(x, y, r-x, b-y);
             const w = ctx.measureText(mark.text).width + 16;
             const px = Math.max(0, Math.min(x, overlay.width - w));
             const py = y >= 30 ? y - 30 : y;
-            ctx.fillStyle = "#54efb2";
+            ctx.fillStyle = ctx.strokeStyle;
             ctx.fillRect(px, py, w, 30);
             ctx.fillStyle = "#102c25";
             ctx.fillText(mark.text, px+8, py+22);
@@ -57,7 +57,7 @@ export default function camera({ parentElement, data, setTriggerValue }) {
                 buffer.drawImage(video, 0, 0, scratch.width, scratch.height);
                 session.last = now;
                 session.sent = Math.min(session.sent + 1, session.received + 2);
-                session.send("packet", scratch.toDataURL("image/jpeg", .78).split(",")[1]);
+                session.send("packet", scratch.toDataURL("image/jpeg", .87).split(",")[1]);
             }, 170);
         } catch (error) {
             stop();

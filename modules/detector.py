@@ -1,4 +1,4 @@
-"""YOLO26n в формате ONNX. Вход квадратный, координаты на выходе в исходном кадре."""
+"""YOLO26 в формате ONNX. Вход квадратный, координаты на выходе в исходном кадре."""
 
 import ast
 import os
@@ -16,8 +16,10 @@ COLORS = {
     "sleeping": (244, 157, 211),
     "drink": (255, 203, 75),
     "food": (161, 227, 64),
+    "person": (255, 200, 95),
 }
-TAGS = {"phone_usage": "Phone", "sleeping": "Head down", "drink": "Drink", "food": "Food"}
+TAGS = {"phone_usage": "Phone", "sleeping": "Head down", "drink": "Drink", "food": "Food", "person": "Person"}
+DISPLAY = {**LABELS, "person": "Человек"}
 
 
 @dataclass(frozen=True)
@@ -43,13 +45,13 @@ def overlap(a, b):
 
 
 class Detector:
-    def __init__(self, path=ROOT / "models" / "best.onnx"):
+    def __init__(self, path=ROOT / "models" / "best.onnx", labels=LABELS):
         self.net = session(path)
         inp = self.net.get_inputs()[0]
         self.input, self.size = inp.name, inp.shape[-1]
         self.names = ast.literal_eval(self.net.get_modelmeta().custom_metadata_map["names"])
-        if set(self.names.values()) != set(LABELS) or self.net.get_outputs()[0].shape[-1] != 6:
-            raise ValueError("Модель должна выдавать рамки для четырёх классов из первой части.")
+        if not set(labels).issubset(self.names.values()) or self.net.get_outputs()[0].shape[-1] != 6:
+            raise ValueError("Проверьте классы и формат выхода детектора.")
 
     def detect(self, image, confidence, enabled):
         h, w = image.shape[:2]

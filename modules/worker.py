@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 from .detector import annotate
+from .fusion import nearby
 from .source import open_video, prepare
 from .tracker import Tracker
 
@@ -51,6 +52,7 @@ class Monitor:
                 "image": self.preview,
                 "hidden": self.private_preview,
                 "samples": self.inferences,
+                "people": sum(d.kind == "person" for d in self.detections),
             }
 
     def _publish(self, image, raw, t, now):
@@ -79,6 +81,12 @@ class Monitor:
         if self.frames % self.settings.stride == 0:
             current = self.detector.detect(raw, self.settings.confidence, self.settings.classes)
             self.detections = current
+            # Рамка человека нужна для показа и привязки предмета, это не событие.
+            people = [d for d in current if d.kind == "person"]
+            current = [
+                d for d in current if d.kind in self.settings.classes
+                and (not people or nearby(d.box, people))
+            ]
             self.inferences += 1
         self.tracker.push(raw, t, current, self.fps)
         self.frames += 1

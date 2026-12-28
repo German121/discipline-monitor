@@ -22,6 +22,7 @@ def check_cloud(browser):
         page.goto("https://german121-discipline-monitor.streamlit.app/?camera=1", wait_until="domcontentloaded", timeout=60000)
         app = page.frame_locator('iframe[title="streamlitApp"]')
         expect(app.get_by_text("Через Streamlit", exact=True)).to_be_visible(timeout=90000)
+        expect(app.get_by_text("MobileNetV3", exact=False)).to_be_visible(timeout=30000)
         app.get_by_role("button", name="Запустить").click(timeout=15000)
         expect(
             app.get_by_text(re.compile(r"Камера включена.*Кадров — (?:[6-9]|[1-9][0-9]+)"))

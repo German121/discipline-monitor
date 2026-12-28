@@ -15,6 +15,7 @@ import cv2
 import numpy as np
 from docx import Document
 from modules.detector import LABELS, Detection, Detector
+from modules.fusion import ClassroomDetector, classify, duplicate, nearby
 from modules.faces import UNKNOWN, dump_db, nearest, photo, read_db, register
 from modules.reports import csv_report, package, word_report
 from modules.source import open_video, validate_url
@@ -33,6 +34,48 @@ class ModelTests(TestCase):
         self.assertEqual(set(model.names.values()), set(LABELS))
         self.assertEqual(model.net.get_outputs()[0].shape, [1, 300, 6])
         self.assertEqual(model.detect(FRAME, 0.1, LABELS), [])
+
+    def test_models_together(self):
+        model = ClassroomDetector()
+        self.assertEqual(model.general.size, 640)
+        self.assertEqual(model.detect(FRAME, 0.30, LABELS), [])
+        batch = np.zeros((2, 3, 160, 160), np.float32)
+        scores = model.verifier.run(None, {"image": batch})[0]
+        self.assertEqual(scores.shape, (2, 4))
+        np.testing.assert_allclose(scores.sum(axis=1), 1, atol=1e-5)
+
+    def test_phone_food_and_background(self):
+        phone = [0.97, 0.01, 0.01, 0.01]
+        blank = [0.02, 0.02, 0.01, 0.95]
+        self.assertEqual(classify("food", 0.57, phone, True)[0], "phone_usage")
+        self.assertIsNone(classify("drink", 0.22, blank, False))
+        self.assertIsNone(classify("other", 0.88, blank, False))
+        self.assertTrue(duplicate(PHONE.box, (21, 16, 45, 60)))
+        self.assertFalse(duplicate(PHONE.box, (70, 16, 86, 60)))
+
+    def test_stronger_lesson_box_not_discarded(self):
+        model = ClassroomDetector.__new__(ClassroomDetector)
+        model.verifier = Mock()
+        model.verifier.run.return_value = [np.array([[0.01, 0.01, 0.97, 0.01]])]
+        weak = Detection("apple", (20, 20, 60, 60), 0.09)
+        strong = Detection("food", (20, 20, 61, 61), 0.72)
+        result = model.combine(FRAME, [weak], [strong], 0.3, LABELS)
+        self.assertEqual([d.box for d in result], [strong.box])
+
+    def test_person_is_not_an_event(self):
+        person = Detection("person", (5, 10, 80, 90), 0.96)
+        self.assertTrue(nearby(PHONE.box, [person]))
+        distant = Detection("food", (145, 5, 165, 30), 0.96)
+        self.assertFalse(nearby(distant.box, [person]))
+        detector = Mock()
+        detector.detect.return_value = [person, distant]
+        run = Monitor(detector, Settings(minimum=0, stride=1), source="Камера")
+        self.addCleanup(run.clear)
+        self.addCleanup(run.cancel)
+        run.process(FRAME, 0, camera=True)
+        run.process(FRAME, 2, camera=True)
+        self.assertEqual(run.snapshot()["people"], 1)
+        self.assertEqual(run.tracker.events(), [])
 
     def test_letterbox_and_filters(self):
         model = Detector.__new__(Detector)
@@ -95,6 +138,26 @@ class EventTests(TestCase):
         self.addCleanup(run.clear)
         self.addCleanup(run.cancel)
         return run
+
+    def test_brief_occlusion_at_two_fps(self):
+        with TemporaryDirectory() as folder:
+            tracker = Tracker(folder, Settings(minimum=1.0, stride=1, buffer=2))
+            for i in range(10):
+                tracker.push(FRAME, i / 2, [] if i in (3, 4, 5) else [PHONE], 2.0)
+            tracker.close(5.0)
+            self.assertEqual(len(tracker.events()), 1)
+            self.assertAlmostEqual(tracker.events()[0].duration, 5.0)
+
+    def test_drink_moving_up_between_camera_frames(self):
+        with TemporaryDirectory() as folder:
+            tracker = Tracker(folder, Settings(minimum=1.0, stride=1, buffer=1))
+            for i, y in enumerate([70, 40, 10]):
+                drink = Detection("drink", (60, y, 76, y + 20), 0.87)
+                tracker.push(FRAME, i / 2, [drink], 2.0)
+            tracker.close(1.5)
+            self.assertEqual(len(tracker.events()), 1)
+            self.assertAlmostEqual(tracker.events()[0].start, 0)
+            self.assertAlmostEqual(tracker.events()[0].duration, 1.5)
 
     def test_short_and_simultaneous_events(self):
         with TemporaryDirectory() as folder:

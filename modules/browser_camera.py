@@ -9,7 +9,7 @@ import numpy as np
 import streamlit as st
 from PIL import Image
 
-from .detector import LABELS, ROOT
+from .detector import DISPLAY, ROOT
 
 
 capture = st.components.v2.component(
@@ -46,7 +46,11 @@ def browser_camera(run, run_id):
     if not run.running:
         return
     marks = [
-        {"box": list(map(int, det.box)), "text": f"{LABELS[det.kind]} {det.score:.0%}"}
+        {
+            "box": list(map(int, det.box)),
+            "person": det.kind == "person",
+            "text": f"{DISPLAY[det.kind]} {det.score:.0%}",
+        }
         for det in run.detections
     ]
     result = capture(

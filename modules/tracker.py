@@ -16,7 +16,7 @@ from .faces import UNKNOWN, identify, photo
 
 @dataclass(frozen=True)
 class Settings:
-    confidence: float = 0.10
+    confidence: float = 0.30
     buffer: int = 2
     stride: int = 4
     minimum: float = 2.0
@@ -90,12 +90,20 @@ class Track:
     period: float = 0.35
 
 
-def match_cost(track, detection):
+def match_cost(track, detection, elapsed=0.0):
     a, b = track.box, detection.box
     dist = math.hypot(a[0] + a[2] - b[0] - b[2], a[1] + a[3] - b[1] - b[3]) / 2
     scale = max(a[2] - a[0], a[3] - a[1], b[2] - b[0], b[3] - b[1], 15)
     iou = overlap(a, b)
-    if iou >= 0.12 or dist <= 0.85 * scale:
+    # При редких кадрах поднятая к лицу кружка может за один шаг
+    # сместиться по вертикали на полторы высоты самой кружки.
+    dx = abs(a[0] + a[2] - b[0] - b[2]) / 2
+    lift = (
+        track.kind in ("drink", "food", "phone_usage")
+        and elapsed >= 0.25 and dx < 0.70 * scale
+        and dist <= min(2.0, 0.85 + 2.2 * elapsed) * scale
+    )
+    if iou >= 0.12 or dist <= 0.85 * scale or lift:
         return -iou, dist
     return None
 
@@ -154,15 +162,24 @@ class Tracker:
         e.state = "Готово"
         self.finished.append(e)
 
+    def _expired(self, tr, t, fps):
+        if tr.gap is None:
+            return False
+        if tr.event:
+            # На медленной камере между двумя кадрами проходит до секунды.
+            # Отсчёт ведём с первого кадра без объекта.
+            return t - tr.gap >= min(self.settings.buffer, 2.0) - 1e-6
+        grace = max(0.30, 2.2 * self.settings.stride / fps)
+        return t - tr.last >= min(self.settings.buffer, grace, 1.0) - 1e-6
+
     def _update(self, t, frame, detections, fps):
         pairs = []
         for i, tr in enumerate(self.tracks):
-            gap = min(self.settings.buffer, 1.5 if tr.kind in ("sleeping", "food") else 1.0)
-            if tr.gap is not None and t - tr.last >= gap:
+            if self._expired(tr, t, fps):
                 continue
             for j, det in enumerate(detections):
                 if tr.kind == det.kind:
-                    cost = match_cost(tr, det)
+                    cost = match_cost(tr, det, t - tr.last)
                     if cost is not None:
                         pairs.append((*cost, i, j))
         assigned, used = set(), set()
@@ -176,10 +193,7 @@ class Tracker:
             if i not in assigned:
                 if tr.gap is None:
                     tr.gap = t
-                gap = min(self.settings.buffer, 1.5 if tr.kind in ("sleeping", "food") else 1.0)
-                if not tr.event:
-                    gap = min(gap, max(0.30, 2.2 * self.settings.stride / fps))
-                if t - tr.last >= gap - 1e-6:
+                if self._expired(tr, t, fps):
                     self._end(tr, tr.gap)
                     continue
             surviving.append(tr)
