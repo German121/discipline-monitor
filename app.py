@@ -268,9 +268,16 @@ def panel(source, cfg, hidden, locked, direct):
                 st.error(
                     "Не удалось подготовить модели. Проверьте папку models и доступ к сети для первой загрузки."
                 )
-        if y.button("Остановить", icon=":material/stop:", width="stretch", disabled=not locked):
-            run.cancel()
-            st.rerun()
+        # Завершаем обработку до перерисовки страницы, даже если в этот момент
+        # пришёл ещё один кадр и Streamlit поставил в очередь обновление камеры.
+        y.button(
+            "Остановить",
+            key="stop_monitor",
+            icon=":material/stop:",
+            width="stretch",
+            disabled=not locked,
+            on_click=run.cancel if locked else None,
+        )
         if source == "Камера" and locked:
             if direct:
                 from modules.browser_camera import browser_camera

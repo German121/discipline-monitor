@@ -30,21 +30,29 @@ export default function camera({ parentElement, data, setTriggerValue }) {
     video.session = session;
     const scratch = document.createElement("canvas");
     const buffer = scratch.getContext("2d");
+    // Сразу прекращаем передачу, не дожидаясь ответа сервера на последний кадр.
+    function stopClick(event) {
+        if (event.target.closest?.(".st-key-stop_monitor button")) stop();
+    }
     function stop() {
+        session.stopped = true;
         clearInterval(session.timer);
+        document.removeEventListener("click", stopClick, true);
         if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
         video.srcObject = null;
         window.removeEventListener("pagehide", stop);
     }
     window.addEventListener("pagehide", stop);
+    document.addEventListener("click", stopClick, true);
     async function start() {
         try {
             const stream = await navigator.mediaDevices.getUserMedia({
                 video: { width: {ideal: 960}, height: {ideal: 540} }, audio: false
             });
             video.srcObject = stream;
-            if (!video.isConnected) return stop();
+            if (session.stopped || !video.isConnected) return stop();
             await video.play();
+            if (session.stopped) return stop();
             session.timer = setInterval(() => {
                 if (!video.isConnected) return stop();
                 if (video.readyState < 2 || document.hidden || !video.getClientRects().length) return;
