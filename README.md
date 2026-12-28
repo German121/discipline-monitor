@@ -79,7 +79,7 @@ cd discipline-monitor
 
 **Windows, быстрый запуск камеры**
 
-Если установлен Python 3.12 с командой `py`, можно [скачать проект в ZIP](https://github.com/German121/discipline-monitor/archive/refs/heads/main.zip), распаковать его и открыть `start_camera.cmd`. Файл создаёт окружение `.venv` в папке проекта, устанавливает зависимости из `requirements.txt` и открывает Streamlit на этом компьютере. При первом запуске нужен интернет. Чтобы остановить сервер, нажмите Ctrl+C в его окне.
+Если установлен Python 3.12 с командой `py` или `python`, можно [скачать проект в ZIP](https://github.com/German121/discipline-monitor/archive/refs/heads/main.zip), распаковать его и открыть `start_camera.cmd`. Файл создаёт окружение `.venv` в папке проекта, устанавливает зависимости из `requirements.txt` и открывает Streamlit на этом компьютере. При первом запуске нужен интернет. Чтобы остановить сервер, нажмите Ctrl+C в его окне.
 
 **Windows, PowerShell**
 
