@@ -18,6 +18,7 @@ with sync_playwright() as p:
         args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
     )
     page = browser.new_page(viewport={"width": 1540, "height": 1080}, locale="ru-RU")
+    page.on("pageerror", lambda error: print("Ошибка страницы", str(error)[:200]))
     page.goto("http://127.0.0.1:8501")
     try:
         expect(page.get_by_text("Журнал нарушений", exact=True)).to_be_visible(timeout=45000)
@@ -95,7 +96,7 @@ with sync_playwright() as p:
         page.get_by_role("button", name="Очистить журнал").click()
         expect(page.get_by_text("Область просмотра", exact=True)).to_be_visible(timeout=15000)
         page.get_by_text("WebRTC", exact=True).click()
-        expect(page.get_by_role("slider").nth(3)).to_have_attribute("aria-valuenow", "4", timeout=10000)
+        expect(page.get_by_role("slider").nth(3)).to_have_value("4", timeout=10000)
         page.get_by_role("button", name="Запустить").click(timeout=15000)
         expect(page.get_by_text(re.compile(r"Камера включена.*Кадров — [1-9]"))).to_be_visible(
             timeout=40000
