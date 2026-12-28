@@ -74,10 +74,22 @@ def inputs(locked):
         source = st.radio(
             "Источник",
             ["Файл", "Ссылка", "Камера"],
+            index=2 if st.query_params.get("camera") == "1" else 0,
             horizontal=True,
             disabled=locked,
             label_visibility="collapsed",
         )
+        direct = False
+        if source == "Камера":
+            direct = (
+                st.radio(
+                    "Передача видео",
+                    ["Через Streamlit", "WebRTC"],
+                    disabled=locked,
+                    help="Для показа по ссылке начните с первого режима. WebRTC даёт более плавное видео в подходящей сети.",
+                )
+                == "Через Streamlit"
+            )
         st.divider()
         st.markdown("##### Параметры детекции")
         conf = st.slider(
@@ -95,7 +107,8 @@ def inputs(locked):
             "Проверять каждый N-й кадр",
             1,
             5,
-            4,
+            1 if direct else 4,
+            key="interval_cam" if direct else "interval",
             disabled=locked,
             help="Промежуточные кадры сохраняются в роликах с исходной скоростью.",
         )
@@ -133,6 +146,7 @@ def inputs(locked):
         source,
         Settings(conf, buffer, stride, minimum, threshold, enabled),
         hide and source != "Камера",
+        direct,
     )
 
 
@@ -191,7 +205,7 @@ def preview(state, hidden):
         )
 
 
-def panel(source, cfg, hidden, locked):
+def panel(source, cfg, hidden, locked, direct):
     run = ss.monitor
     a, b = st.columns([1.65, 1], gap="large")
     with a:
@@ -214,7 +228,10 @@ def panel(source, cfg, hidden, locked):
                 max_chars=2048,
             )
         else:
-            st.caption("Камера включится после запуска и разрешения браузера. Звук не записывается.")
+            st.caption(
+                "Нажмите «Запустить» и разрешите камеру. Покажите предмет на уровне груди "
+                "на 3–5 секунд. Кадры передаются серверу для обработки. Звук отключён."
+            )
         ready = (
             upload is not None
             if source == "Файл"
@@ -245,7 +262,12 @@ def panel(source, cfg, hidden, locked):
             run.cancel()
             st.rerun()
         if source == "Камера" and locked:
-            camera(run)
+            if direct:
+                from modules.browser_camera import browser_camera
+
+                browser_camera(run, ss.run_id)
+            else:
+                camera(run)
 
     left_slot, right_slot = a.empty(), b.empty()
 
@@ -273,7 +295,7 @@ def panel(source, cfg, hidden, locked):
 
 
 active = ss.monitor is not None and ss.monitor.running
-source, cfg, hidden = inputs(active)
+source, cfg, hidden, direct = inputs(active)
 st.markdown(
     '<div class="kicker">ПРОЕКТНАЯ РАБОТА № 6 &nbsp; / &nbsp; ЧАСТЬ 2</div>', unsafe_allow_html=True
 )
@@ -281,7 +303,7 @@ st.title("Мониторинг дисциплины на занятиях")
 st.caption(f"YOLO26n   ·   ONNX Runtime   ·   CPU   ·   Участников в базе — {len(ss.students)}")
 main, faces, sample = st.tabs(["Мониторинг", "База лиц", "Пример результата"])
 with main:
-    panel(source, cfg, hidden, active)
+    panel(source, cfg, hidden, active, direct)
 with faces:
     registry(active, load_faces)
 with sample:

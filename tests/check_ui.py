@@ -83,7 +83,17 @@ with sync_playwright() as p:
         page.get_by_role("button", name="Очистить журнал").click()
         expect(page.get_by_text("Область просмотра", exact=True)).to_be_visible(timeout=15000)
         page.get_by_text("Камера", exact=True).first.click()
-        # Chromium передаёт WebRTC синтетическую тестовую картинку без доступа к устройствам пользователя.
+        # Камера из тестовой сборки Chromium, без доступа к физическим устройствам.
+        expect(page.get_by_text("Через Streamlit", exact=True)).to_be_visible()
+        page.get_by_role("button", name="Запустить").click(timeout=15000)
+        expect(
+            page.get_by_text(re.compile(r"Камера включена.*Кадров — (?:[6-9]|[1-9][0-9]+)"))
+        ).to_be_visible(timeout=30000)
+        page.get_by_role("button", name="Остановить").first.click()
+        expect(page.get_by_text("Отчёт и фрагменты", exact=True)).to_be_visible(timeout=20000)
+        page.get_by_role("button", name="Очистить журнал").click()
+        expect(page.get_by_text("Область просмотра", exact=True)).to_be_visible(timeout=15000)
+        page.get_by_text("WebRTC", exact=True).click()
         page.get_by_role("button", name="Запустить").click(timeout=15000)
         expect(page.get_by_text(re.compile(r"Камера включена.*Кадров — [1-9]"))).to_be_visible(
             timeout=40000
@@ -91,6 +101,9 @@ with sync_playwright() as p:
         page.get_by_role("button", name="Остановить").first.click()
         expect(page.get_by_text("Отчёт и фрагменты", exact=True)).to_be_visible(timeout=20000)
         expect(page.get_by_test_id("stException")).to_have_count(0)
+        page.goto("http://127.0.0.1:8501/?camera=1")
+        expect(page.get_by_text("Через Streamlit", exact=True)).to_be_visible(timeout=15000)
+        expect(page.get_by_role("button", name="Запустить")).to_be_enabled()
     except Exception:
         page.screenshot(path=out / "error.png")
         raise
