@@ -162,7 +162,7 @@ def camera(run):
     servers = [{"urls": ["stun:stun.l.google.com:19302"]}]
     if os.getenv("MONITOR_ICE"):
         servers = json.loads(os.environ["MONITOR_ICE"])
-    webrtc_streamer(
+    return webrtc_streamer(
         key=f"lesson_camera_{ss.run_id}",
         mode=WebRtcMode.SENDRECV,
         desired_playing_state=True,
@@ -215,6 +215,7 @@ def preview(state, hidden):
 
 def panel(source, cfg, hidden, locked, direct):
     run = ss.monitor
+    refresh_live = locked
     a, b = st.columns([1.65, 1], gap="large")
     with a:
         st.markdown("#### Видео")
@@ -275,11 +276,13 @@ def panel(source, cfg, hidden, locked, direct):
 
                 browser_camera(run, ss.run_id)
             else:
-                camera(run)
+                # Во время согласования WebRTC сам перезапускает страницу.
+                # Запускаем таймер журнала после подключения камеры.
+                refresh_live = camera(run).state.playing or not run.running
 
     left_slot, right_slot = a.empty(), b.empty()
 
-    @st.fragment(run_every=0.45 if locked else None)
+    @st.fragment(run_every=0.45 if refresh_live else None)
     def refresh():
         state = run.snapshot() if run else None
         if locked and not state["running"]:

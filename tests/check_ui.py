@@ -108,6 +108,9 @@ with sync_playwright() as p:
         expect(page.get_by_text("Через Streamlit", exact=True)).to_be_visible(timeout=15000)
         expect(page.get_by_role("button", name="Запустить")).to_be_enabled()
     except Exception:
+        for frame in page.frames[1:]:
+            if "webrtc" in frame.url and not frame.is_detached():
+                print("WebRTC", frame.locator("body").inner_text(timeout=3000)[:400])
         page.screenshot(path=out / "error.png")
         raise
     finally:
