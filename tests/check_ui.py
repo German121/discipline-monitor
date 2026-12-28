@@ -23,6 +23,7 @@ def check_cloud(browser):
         app = page.frame_locator('iframe[title="streamlitApp"]')
         expect(app.get_by_text("Через Streamlit", exact=True)).to_be_visible(timeout=90000)
         expect(app.get_by_text("MobileNetV3", exact=False)).to_be_visible(timeout=30000)
+        expect(app.get_by_text("С именем", exact=True)).to_be_visible(timeout=30000)
         app.get_by_role("button", name="Запустить").click(timeout=15000)
         expect(
             app.get_by_text(re.compile(r"Камера включена.*Кадров — (?:[6-9]|[1-9][0-9]+)"))
@@ -35,6 +36,7 @@ def check_cloud(browser):
         print("Streamlit Cloud принял не менее 6 кадров. Камера остановлена, отчёт готов.")
     except Exception:
         print("Состояние страницы", page.title(), page.locator("body").inner_text()[:300])
+        print("Сообщение приложения", app.get_by_test_id("stAlert").all_text_contents()[:2])
         page.screenshot(path=out / "cloud-error.png")
         raise
     finally:
