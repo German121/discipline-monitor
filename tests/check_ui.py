@@ -42,9 +42,11 @@ def check_cloud(browser):
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(
-        args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
-    )
+    flags = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
+    if "--cloud" not in sys.argv:
+        # В локальном тесте Chromium и сервер работают на одном runner без mDNS.
+        flags.append("--disable-features=WebRtcHideLocalIpsWithMdns")
+    browser = p.chromium.launch(args=flags)
     if "--cloud" in sys.argv:
         try:
             check_cloud(browser)
@@ -53,6 +55,7 @@ with sync_playwright() as p:
         sys.exit(0)
     page = browser.new_page(viewport={"width": 1540, "height": 1080}, locale="ru-RU")
     page.on("pageerror", lambda error: print("Ошибка страницы", str(error)[:200]))
+    page.on("console", lambda msg: print(msg.text[:250]) if msg.type == "error" else None)
     page.goto("http://127.0.0.1:8501")
     try:
         expect(page.get_by_text("Журнал нарушений", exact=True)).to_be_visible(timeout=45000)
