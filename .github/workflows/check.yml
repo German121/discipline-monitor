@@ -54,6 +54,9 @@ jobs:
           trap 'kill "$server" || true' EXIT
           curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8501/_stcore/health
           python tests/check_ui.py
+      - name: Проверка камеры в Streamlit Cloud
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'German121/discipline-monitor'
+        run: python tests/check_ui.py --cloud
       - uses: actions/upload-artifact@v4
         if: always()
         with:

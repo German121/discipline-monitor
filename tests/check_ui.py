@@ -1,6 +1,7 @@
-"""Тест интерфейса для GitHub Actions. Запускается на пустом сеансе локального приложения."""
+"""Тест интерфейса для GitHub Actions. Флаг --cloud проверяет публичное демо."""
 
 import re
+import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -13,10 +14,42 @@ from playwright.sync_api import expect, sync_playwright
 out = Path("ui-test")
 out.mkdir(exist_ok=True)
 
+
+def check_cloud(browser):
+    # Новый контекст Chromium без входа в Streamlit. В кадре только тестовый узор.
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    try:
+        page.goto("https://german121-discipline-monitor.streamlit.app/?camera=1", wait_until="domcontentloaded", timeout=60000)
+        app = page.frame_locator('iframe[title="streamlitApp"]')
+        expect(app.get_by_text("Через Streamlit", exact=True)).to_be_visible(timeout=90000)
+        app.get_by_role("button", name="Запустить").click(timeout=15000)
+        expect(
+            app.get_by_text(re.compile(r"Камера включена.*Кадров — (?:[6-9]|[1-9][0-9]+)"))
+        ).to_be_visible(timeout=45000)
+        page.screenshot(path=out / "cloud.png")
+        app.get_by_role("button", name="Остановить").first.click(timeout=15000)
+        expect(app.get_by_text("Отчёт и фрагменты", exact=True)).to_be_visible(timeout=30000)
+        expect(app.locator(".viewer video")).to_have_count(0)
+        expect(app.get_by_test_id("stException")).to_have_count(0)
+        print("Streamlit Cloud принял не менее 6 кадров. Камера остановлена, отчёт готов.")
+    except Exception:
+        print("Состояние страницы", page.title(), page.locator("body").inner_text()[:300])
+        page.screenshot(path=out / "cloud-error.png")
+        raise
+    finally:
+        page.close()
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(
         args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
     )
+    if "--cloud" in sys.argv:
+        try:
+            check_cloud(browser)
+        finally:
+            browser.close()
+        sys.exit(0)
     page = browser.new_page(viewport={"width": 1540, "height": 1080}, locale="ru-RU")
     page.on("pageerror", lambda error: print("Ошибка страницы", str(error)[:200]))
     page.goto("http://127.0.0.1:8501")

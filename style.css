@@ -28,9 +28,9 @@ h4 {letter-spacing:-.015em;font-size:1.18rem!important;padding:0 0 .55rem!import
 .screen span {color:#c4d6d1;font-size:.87rem;line-height:1.35}
 .empty {border:1px dashed #bacac5;border-radius:.7rem;padding:1.55rem 1rem;text-align:center;
     color:#4e6661;font-size:.9rem;line-height:1.55;background:#fafcfb;margin-bottom:.75rem}
-.counters {display:flex;gap:.55rem;margin-bottom:.75rem}
-.counters>div {display:flex;flex:1;flex-direction:column;gap:.25rem;border-radius:.65rem;
-    padding:.7rem .85rem;background:#f1f6f4;overflow-wrap:anywhere}
+.counters {display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:.75rem}
+.counters>div {display:flex;flex:1 0 auto;flex-direction:column;gap:.25rem;border-radius:.65rem;
+    padding:.7rem .65rem;background:#f1f6f4}
 .counters strong {font-size:1.6rem;line-height:1.25;font-weight:650;font-variant-numeric:tabular-nums}
 .counters span {font-size:.79rem;color:#4e6661}
 .bar {display:grid;grid-template-columns:5.1rem 1fr 1.6rem;gap:.65rem;align-items:center;
