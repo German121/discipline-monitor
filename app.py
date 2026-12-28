@@ -74,7 +74,7 @@ def inputs(locked):
         source = st.radio(
             "Источник",
             ["Файл", "Ссылка", "Камера"],
-            index=2 if st.query_params.get("camera") == "1" else 0,
+            index=2 if st.query_params.get("camera", os.getenv("MONITOR_START_CAMERA")) == "1" else 0,
             horizontal=True,
             disabled=locked,
             label_visibility="collapsed",
@@ -101,7 +101,15 @@ def inputs(locked):
             disabled=locked,
             help="Чем выше порог, тем меньше слабых срабатываний попадает в журнал.",
         )
-        minimum = st.slider("Минимальная длительность, с", 0.0, 5.0, 2.0, 0.25, disabled=locked)
+        minimum = st.slider(
+            "Минимальная длительность, с",
+            0.0,
+            5.0,
+            1.0 if direct else 2.0,
+            0.25,
+            key="minimum_cam" if direct else "minimum",
+            disabled=locked,
+        )
         buffer = st.slider("Запись после события, с", 1, 30, 2, disabled=locked)
         stride = st.slider(
             "Проверять каждый N-й кадр",
@@ -284,7 +292,9 @@ def panel(source, cfg, hidden, locked, direct):
                     if direct:
                         st.caption("Ожидание камеры. Проверьте разрешение на видео в браузере.")
                     else:
-                        st.caption("Если видео не появляется, нажмите «Остановить» и выберите «Через Streamlit».")
+                        st.caption(
+                            "Если видео не появляется, нажмите «Остановить» и выберите «Через Streamlit»."
+                        )
             else:
                 preview(state, hidden)
             if state and state["error"]:

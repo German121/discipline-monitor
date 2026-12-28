@@ -77,6 +77,10 @@ git clone https://github.com/German121/discipline-monitor.git
 cd discipline-monitor
 ```
 
+**Windows, быстрый запуск камеры**
+
+Если установлен Python 3.12 с командой `py`, можно [скачать проект в ZIP](https://github.com/German121/discipline-monitor/archive/refs/heads/main.zip), распаковать его и открыть `start_camera.cmd`. Файл создаёт окружение `.venv` в папке проекта, устанавливает зависимости из `requirements.txt` и открывает Streamlit на этом компьютере. При первом запуске нужен интернет. Чтобы остановить сервер, нажмите Ctrl+C в его окне.
+
 **Windows, PowerShell**
 
 ```powershell
@@ -120,7 +124,7 @@ python -m streamlit run app.py
 | Настройка | Диапазон | По умолчанию |
 |---|---|---|
 | Уверенность YOLO | 0,10–1,00 | 0,10 |
-| Минимальная длительность | 0–5 с | 2 с |
+| Минимальная длительность | 0–5 с | 1 с при передаче через Streamlit, 2 с для других источников |
 | Запись после события | 1–30 с | 2 с |
 | Проверять каждый N-й кадр | 1–5 | 1 при передаче через Streamlit, 4 для других источников |
 | Косинусное сходство лиц | 0–1 | 0,363 для SFace |
@@ -135,6 +139,7 @@ python -m streamlit run app.py
 | Путь | Назначение |
 |---|---|
 | `app.py` | Источники, параметры, запуск и остановка |
+| `start_camera.cmd` | Локальный запуск с выбранной камерой в Windows |
 | `modules/__init__.py`, `modules/interface.py` | Пакет приложения, регистрация, журнал и выгрузки |
 | `modules/detector.py`, `models/best.onnx` | Подготовка кадров, веса YOLO26n и разметка |
 | `modules/source.py`, `modules/worker.py` | Подключение, фоновая обработка видео и WebRTC |
