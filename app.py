@@ -253,13 +253,7 @@ def panel(source, cfg, hidden, locked, direct):
     a, b = st.columns([1.82, 1], gap="large")
     with a:
         st.markdown("#### Область просмотра")
-        if source == "Камера" and locked:
-            if direct:
-                from modules.browser_camera import browser_camera
-
-                browser_camera(run, ss.run_id)
-            else:
-                refresh_live = camera(run).state.playing or not run.running
+        viewer = st.container() if source == "Камера" and locked else None
         left_slot = st.empty()
         upload, address = None, ""
         if source == "Файл":
@@ -315,6 +309,15 @@ def panel(source, cfg, hidden, locked, direct):
             disabled=not locked,
             on_click=run.cancel if locked else None,
         )
+        if viewer is not None:
+            # Кнопки должны быть готовы до перезапуска страницы при подключении WebRTC.
+            with viewer:
+                if direct:
+                    from modules.browser_camera import browser_camera
+
+                    browser_camera(run, ss.run_id)
+                else:
+                    refresh_live = camera(run).state.playing or not run.running
         if source == "Камера":
             st.caption(
                 "Покажите предмет на уровне груди на 3–5 секунд. "
