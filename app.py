@@ -31,8 +31,8 @@ for key, value in {"students": {}, "form_id": 0, "run_id": 0, "monitor": None}.i
         ss[key] = value
 
 
-@st.cache_resource(show_spinner=False)
-def load_detector():
+@st.cache_resource(show_spinner=False, max_entries=1)
+def load_detector(model_revision):
     cv2.setNumThreads(1)
     return ClassroomDetector()
 
@@ -57,7 +57,7 @@ def start(source, settings, upload, address):
         with st.spinner("Подготовка модели лиц. При первом запуске загружаются веса…"):
             model = load_faces(dim)
     with st.spinner("Подготовка детектора…"):
-        monitor = Monitor(load_detector(), settings, model, ss.students, source)
+        monitor = Monitor(load_detector("food-eyes-frontal-2"), settings, model, ss.students, source)
     if source == "Файл":
         path = monitor.folder / ("input" + Path(upload.name).suffix.lower())
         with path.open("wb") as dest:
@@ -365,7 +365,7 @@ def panel(source, cfg, hidden, locked, direct):
 active = ss.monitor is not None and ss.monitor.running
 source, cfg, hidden, direct = inputs(active)
 st.markdown(
-    '<div class="mast"><div class="main-title" role="heading" aria-level="1">Мониторинг дисциплины</div>'
+    '<div class="mast" data-model-revision="food-eyes-frontal-2"><div class="main-title" role="heading" aria-level="1">Мониторинг дисциплины</div>'
     '<span>Проектная работа № 6, часть 2</span></div>',
     unsafe_allow_html=True,
 )
