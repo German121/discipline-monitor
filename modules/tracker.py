@@ -96,6 +96,9 @@ class Track:
     next_sample: float = 0.0
     period: float = 0.35
     evidence: str = ""
+    observations: int = 0
+    opening: float | None = None
+    open_hits: int = 0
 
 
 def match_cost(track, detection, elapsed=0.0):
@@ -150,6 +153,8 @@ class Tracker:
 
     def _hit(self, tr, det, t, frame, fps):
         tr.box, tr.last, tr.gap = det.box, t, None
+        tr.observations += 1
+        tr.opening, tr.open_hits = None, 0
         if det.score > tr.peak:
             tr.peak = det.score
             tr.snapshot = photo(annotate(frame, [det]))
@@ -161,10 +166,11 @@ class Tracker:
                 tr.period *= 2
         minimum = (
             self.settings.eye_seconds
-            if tr.evidence == "eyes"
+            if tr.kind == "sleeping"
             else self.settings.minimum
         )
-        if tr.event is None and t - tr.start >= minimum - 1e-6:
+        enough = tr.kind != "sleeping" or tr.observations >= 3
+        if tr.event is None and enough and t - tr.start >= minimum - 1e-6:
             self._open(tr, fps)
         if tr.event:
             tr.event.end, tr.event.score, tr.event.snapshot = t, tr.peak, tr.snapshot
@@ -185,8 +191,11 @@ class Tracker:
         self.finished.append(e)
 
     def _expired(self, tr, t, fps):
-        if tr.evidence == "eyes":
-            return tr.gap is not None or t - tr.last > 1.5
+        if tr.kind == "sleeping":
+            cadence = self.settings.stride / max(0.5, fps)
+            limit = max(1.5, min(4.0, 3.5 * cadence))
+            grace = max(0.55, min(1.5, 1.1 * cadence))
+            return t - tr.last > limit or (tr.gap is not None and t - tr.gap >= grace)
         if tr.gap is None:
             return False
         if tr.event:
@@ -202,7 +211,7 @@ class Tracker:
             if self._expired(tr, t, fps):
                 continue
             for j, det in enumerate(detections):
-                if tr.kind == det.kind and tr.evidence == det.evidence:
+                if tr.kind == det.kind and (tr.kind == "sleeping" or tr.evidence == det.evidence):
                     cost = match_cost(tr, det, t - tr.last)
                     if cost is not None:
                         pairs.append((*cost, i, j))
@@ -265,10 +274,30 @@ class Tracker:
             tr.event is not None
             and tr.gap is None
             and tr.kind == detection.kind
-            and tr.evidence == detection.evidence
+            and (tr.kind == "sleeping" or tr.evidence == detection.evidence)
             and tr.box == detection.box
             for tr in self.tracks
         )
+
+    def open_eyes(self, opened, t):
+        """Открытие сбрасывает ожидание. Два наблюдения завершают начатое событие."""
+        surviving = []
+        for tr in self.tracks:
+            if tr.kind == "sleeping" and any(match_cost(tr, d) is not None for d in opened):
+                if tr.event is None:
+                    continue
+                if tr.opening is None:
+                    tr.opening, tr.open_hits = t, 0
+                tr.open_hits += 1
+                tr.gap = tr.opening
+                if tr.open_hits >= 2 and t-tr.opening >= .25:
+                    self._end(tr, tr.opening)
+                    continue
+                surviving.append(tr)
+            else:
+                tr.opening, tr.open_hits = None, 0
+                surviving.append(tr)
+        self.tracks = surviving
 
     def events(self):
         active = [tr.event for tr in self.tracks + self.tails if tr.event]

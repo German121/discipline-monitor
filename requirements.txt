@@ -1,4 +1,4 @@
-# Интерфейс и камера браузера, ревизия food-drink-sleep-v3
+# Интерфейс и камера браузера, ревизия sleep-v4
 streamlit==1.59.2
 starlette==1.6.0
 streamlit-webrtc==0.79.1

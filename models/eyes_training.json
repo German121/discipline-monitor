@@ -1,0 +1,142 @@
+{
+  "model": "eye state CNN, three convolution blocks and a classifier",
+  "labels": [
+    "open",
+    "closed",
+    "unusable"
+  ],
+  "input": "BGR float32, N x 3 x 32 x 32, range 0..1",
+  "output": "softmax, N x 3",
+  "sha256": "c0b13939902a84dc488a5471e141435a13f227d4cfdd0656281e9263b74cbb5c",
+  "seed": 913,
+  "training": {
+    "initial_epochs": 45,
+    "fine_tuning_epochs": 25,
+    "selected_fine_tuning_epoch": 14,
+    "selection": "maximum validation closed recall + open specificity at 0.70; test samples excluded",
+    "initial_train": 8376,
+    "initial_validation": 1916,
+    "final_train": 10313,
+    "final_validation": 2450,
+    "split": "same source image, paired eyes and named LFW identities stay in one partition; private video uses separate time blocks",
+    "data": "CEW eye/face research images; separate non-eye patches; locally annotated open-eye examples from one consented recording",
+    "reference": "F. Song, X. Tan, X. Liu, S. Chen. Eyes Closeness Detection from Still Images with Multi-scale Histograms of Principal Oriented Gradients. Pattern Recognition, 2014.",
+    "scope": "Educational research; source data are not redistributed"
+  },
+  "held_out_eye_patches": {
+    "count": 2758,
+    "class_order": [
+      "open",
+      "closed",
+      "unusable"
+    ],
+    "confusion_argmax": [
+      [
+        1115,
+        45,
+        2
+      ],
+      [
+        33,
+        1154,
+        5
+      ],
+      [
+        8,
+        23,
+        373
+      ]
+    ],
+    "accuracy_argmax": 0.9579405366207396,
+    "closed_recall_at_0_70": 0.9437919463087249,
+    "open_specificity_at_0_70": 0.9827882960413081
+  },
+  "rotation_check": {
+    "subjects": 80,
+    "closed_subjects": 40,
+    "open_subjects": 40,
+    "angles": [
+      0,
+      -90,
+      -45,
+      45,
+      90
+    ],
+    "method": "static face images rotated on a plain canvas; includes face localization and both eye checks; not live webcam trials",
+    "counts": {
+      "(0, 0)": {
+        "total": 40,
+        "face": 40,
+        "correct": 40
+      },
+      "(0, -90)": {
+        "total": 40,
+        "face": 40,
+        "correct": 40
+      },
+      "(0, -45)": {
+        "total": 40,
+        "face": 40,
+        "correct": 40
+      },
+      "(0, 45)": {
+        "total": 40,
+        "face": 40,
+        "correct": 40
+      },
+      "(0, 90)": {
+        "total": 40,
+        "face": 40,
+        "correct": 40
+      },
+      "(1, 0)": {
+        "total": 40,
+        "face": 40,
+        "correct": 38
+      },
+      "(1, -90)": {
+        "total": 40,
+        "face": 40,
+        "correct": 39
+      },
+      "(1, -45)": {
+        "total": 40,
+        "face": 40,
+        "correct": 38
+      },
+      "(1, 45)": {
+        "total": 40,
+        "face": 40,
+        "correct": 38
+      },
+      "(1, 90)": {
+        "total": 40,
+        "face": 40,
+        "correct": 36
+      }
+    }
+  },
+  "recording_regression": {
+    "sampled_frames": 646,
+    "approximate_sampling_fps": 2,
+    "recordings": 1,
+    "sleep_events": 1,
+    "sleep_interval_seconds": [
+      131.15,
+      150.24
+    ],
+    "false_sleep_events_outside_staged_sleep": 0,
+    "limitation": "some separate normal-behavior blocks from this recording were used in training/validation; this is a regression check, not independent cross-person accuracy"
+  },
+  "temporal_confirmation": {
+    "default_seconds": 2,
+    "minimum_observations": 3,
+    "short_unknown_gap_seconds": 0.55,
+    "opening": "pending sleep resets immediately; existing sleep event needs two reliable open-eye observations over at least 0.25 s"
+  },
+  "limitations": [
+    "occluded or tiny eyes may be unusable",
+    "tilted/hidden faces may rely on the lesson pose detector",
+    "no physical webcam evaluation in this release"
+  ]
+}

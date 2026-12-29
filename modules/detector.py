@@ -9,6 +9,8 @@ import cv2
 import numpy as np
 import onnxruntime as ort
 
+ort.disable_telemetry_events()
+
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = {"phone_usage": "Телефон", "sleeping": "Сон", "drink": "Напиток", "food": "Еда"}
 COLORS = {
@@ -18,7 +20,7 @@ COLORS = {
     "food": (161, 227, 64),
     "person": (255, 200, 95),
 }
-TAGS = {"phone_usage": "Phone", "sleeping": "Head down", "drink": "Drink", "food": "Food", "person": "Person"}
+TAGS = {"phone_usage": "Phone", "sleeping": "Sleep", "drink": "Drink", "food": "Food", "person": "Person"}
 DISPLAY = {**LABELS, "person": "Человек"}
 
 
@@ -88,7 +90,7 @@ def annotate(image, detections):
     for d in detections:
         x, y, x2, y2 = d.box
         color = COLORS[d.kind]
-        text = "Sleep" if d.evidence == "eyes" else f"{TAGS[d.kind]}  {d.score:.0%}"
+        text = "Sleep" if d.kind == "sleeping" else f"{TAGS[d.kind]}  {d.score:.0%}"
         scale = max(0.45, min(0.9, image.shape[1] / 1480))
         (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
         tx = max(0, min(x, image.shape[1] - tw - 15))

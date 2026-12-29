@@ -87,7 +87,9 @@ class Monitor:
             current = self.detector.detect(
                 raw, self.settings.confidence, self.settings.classes
             )
-            self.detections = current
+            opened = [d for d in current if d.kind == "eyes_open"]
+            self.tracker.open_eyes(opened, t)
+            self.detections = [d for d in current if d.kind != "eyes_open"]
             # Рамка человека нужна для показа и привязки предмета, это не событие.
             people = [d for d in current if d.kind == "person"]
             current = [
@@ -102,7 +104,7 @@ class Monitor:
         self.detections = [
             d
             for d in self.detections
-            if d.evidence != "eyes" or self.tracker.confirmed(d)
+            if d.kind != "sleeping" or self.tracker.confirmed(d)
         ]
         self.frames += 1
         self.last = t

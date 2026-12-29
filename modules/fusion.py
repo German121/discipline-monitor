@@ -61,6 +61,17 @@ def duplicate(a, b):
     return w * h > 0.8 * min(areas)
 
 
+def same_person(box, face, people):
+    cx, cy = (face[0]+face[2])/2, (face[1]+face[3])/2
+    if box[0] <= cx <= box[2] and box[1] <= cy <= box[3]:
+        return True
+    if not people:
+        return False
+    parent = max(people, key=lambda p: overlap(box, p.box))
+    x, y, x2, y2 = parent.box
+    return overlap(box, parent.box) > .24 and x <= cx <= x2 and y <= cy <= y2
+
+
 def classify(kind, score, probs, original, supported=False):
     # Итоговый балл нужен для выбора рамки, он не измеряет вероятность нарушения.
     index = int(np.argmax(probs))
@@ -118,18 +129,24 @@ class ClassroomDetector:
         lesson = self.lesson.detect(frame, 0.065, LABELS)
         detections = self.combine(frame, general, lesson, confidence, enabled)
         if "sleeping" in enabled:
-            closed = self.eyes.detect(frame)
+            observations = self.eyes.analyze(frame)
+            closed = [eye.detection() for eye in observations if eye.closed]
+            people = [d for d in general if d.kind == "person" and d.score >= .25]
             detections = [
                 d
                 for d in detections
                 if d.kind != "sleeping"
                 or not any(
-                    d.box[0] <= (eye.box[0] + eye.box[2]) / 2 <= d.box[2]
-                    and d.box[1] <= (eye.box[1] + eye.box[3]) / 2 <= d.box[3]
-                    for eye in closed
+                    same_person(d.box, eye.box, people)
+                    and (eye.closed or eye.open)
+                    for eye in observations
                 )
             ]
             detections.extend(closed)
+            detections.extend(
+                Detection("eyes_open", eye.box, 1-min(eye.probabilities), "eyes")
+                for eye in observations if eye.open
+            )
         return detections
 
     def combine(self, frame, general, lesson, confidence, enabled):
@@ -141,11 +158,7 @@ class ClassroomDetector:
                 for d in lesson
                 if d.kind == "sleeping"
                 and d.score >= max(0.49, confidence)
-                and any(
-                    overlap(d.box, person.box) > 0.24
-                    and (d.score >= 0.80 or d.box[1] + d.box[3] > 0.75 * frame.shape[0])
-                    for person in people
-                )
+                and any(overlap(d.box, person.box) > 0.24 for person in people)
             )
         candidates = []
         for detections, original in ((general, False), (lesson, True)):
