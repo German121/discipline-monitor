@@ -128,6 +128,12 @@ with sync_playwright() as p:
         expect(page.get_by_text("Камера выключена", exact=True)).to_be_visible(timeout=15000)
         page.set_viewport_size({"width": 1366, "height": 768})
         page.screenshot(path=out / "camera.png", animations="disabled")
+        selector = page.locator(".st-key-video_source")
+        expect(selector.get_by_text("Источник", exact=True)).to_be_hidden()
+        for name in ("Файл", "Ссылка", "Камера"):
+            option = selector.get_by_text(name, exact=True)
+            expect(option).to_be_visible()
+            assert option.bounding_box()["height"] < 30, name
         page.set_viewport_size({"width": 1540, "height": 1080})
         # Камера из тестовой сборки Chromium, без доступа к физическим устройствам.
         expect(page.get_by_text("Через Streamlit", exact=True)).to_be_visible()

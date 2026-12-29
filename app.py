@@ -85,6 +85,7 @@ def inputs(locked):
             index=2 if st.query_params.get("camera", os.getenv("MONITOR_START_CAMERA")) == "1" else 0,
             horizontal=True,
             key="video_source",
+            width="stretch",
             disabled=locked,
             label_visibility="collapsed",
         )
