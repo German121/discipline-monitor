@@ -56,7 +56,9 @@ class Monitor:
             }
 
     def _publish(self, image, raw, t, now):
-        encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+        encoded = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 85])[
+            1
+        ].tobytes()
         scheme = np.full_like(raw, (48, 42, 24))
         h, w = raw.shape[:2]
         step = max(32, w // 16)
@@ -74,21 +76,34 @@ class Monitor:
         if self.shape is None:
             w, h = raw.shape[1::-1]
             scale = min(1.0, 1280 / max(h, w))
-            self.shape = (max(2, int(w * scale) // 2 * 2), max(2, int(h * scale) // 2 * 2))
+            self.shape = (
+                max(2, int(w * scale) // 2 * 2),
+                max(2, int(h * scale) // 2 * 2),
+            )
         if raw.shape[1::-1] != self.shape:
             raw = cv2.resize(raw, self.shape, interpolation=cv2.INTER_AREA)
         current = None
         if self.frames % self.settings.stride == 0:
-            current = self.detector.detect(raw, self.settings.confidence, self.settings.classes)
+            current = self.detector.detect(
+                raw, self.settings.confidence, self.settings.classes
+            )
             self.detections = current
             # Рамка человека нужна для показа и привязки предмета, это не событие.
             people = [d for d in current if d.kind == "person"]
             current = [
-                d for d in current if d.kind in self.settings.classes
+                d
+                for d in current
+                if d.kind in self.settings.classes
                 and (not people or nearby(d.box, people))
             ]
             self.inferences += 1
         self.tracker.push(raw, t, current, self.fps)
+        # Подпись «Сон» появляется после подтверждения длительности.
+        self.detections = [
+            d
+            for d in self.detections
+            if d.evidence != "eyes" or self.tracker.confirmed(d)
+        ]
         self.frames += 1
         self.last = t
         now = monotonic()
@@ -115,18 +130,26 @@ class Monitor:
                 return frame
             try:
                 self.status = "Камера включена"
-                result = self.process(frame.to_ndarray(format="bgr24"), self._clock(now), True)
+                result = self.process(
+                    frame.to_ndarray(format="bgr24"), self._clock(now), True
+                )
                 packet = av.VideoFrame.from_ndarray(result, format="bgr24")
                 packet.pts, packet.time_base = frame.pts, frame.time_base
                 return packet
             except Exception as exc:
-                logging.getLogger(__name__).error("Ошибка обработки (%s)", type(exc).__name__)
-                self.error = "Ошибка обработки камеры. Проверьте подключение и доступ к моделям."
+                logging.getLogger(__name__).error(
+                    "Ошибка обработки (%s)", type(exc).__name__
+                )
+                self.error = (
+                    "Ошибка обработки камеры. Проверьте подключение и доступ к моделям."
+                )
                 self.finish()
                 return frame
 
     def launch(self, source):
-        self.worker = Thread(target=self._run, args=(source,), name="video-input", daemon=True)
+        self.worker = Thread(
+            target=self._run, args=(source,), name="video-input", daemon=True
+        )
         self.worker.start()
 
     def _run(self, source):
@@ -164,7 +187,11 @@ class Monitor:
                         t = self._clock(monotonic())
                     else:
                         t = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000
-                        if not math.isfinite(t) or t < 0 or (self.last is not None and t <= self.last):
+                        if (
+                            not math.isfinite(t)
+                            or t < 0
+                            or (self.last is not None and t <= self.last)
+                        ):
                             t = (
                                 self.frames / self.fps
                                 if self.last is None
@@ -174,8 +201,14 @@ class Monitor:
                 cap.release()
                 if not live or self.stop.is_set():
                     if not self.frames and not self.stop.is_set():
-                        raise ValueError("Файл открылся, но ни одного кадра прочитать не удалось.")
-                    if self.total and self.frames < 0.98 * self.total and not self.stop.is_set():
+                        raise ValueError(
+                            "Файл открылся, но ни одного кадра прочитать не удалось."
+                        )
+                    if (
+                        self.total
+                        and self.frames < 0.98 * self.total
+                        and not self.stop.is_set()
+                    ):
                         raise ValueError(
                             "Чтение остановилось до конца файла. Журнал сформирован по доступным кадрам."
                         )
@@ -191,7 +224,9 @@ class Monitor:
         except ValueError as exc:
             self.error = str(exc)
         except Exception as exc:
-            logging.getLogger(__name__).error("Ошибка обработки (%s)", type(exc).__name__)
+            logging.getLogger(__name__).error(
+                "Ошибка обработки (%s)", type(exc).__name__
+            )
             self.error = "Не удалось обработать видео. Проверьте кодек и доступное место для записи."
         finally:
             if cap is not None:
@@ -211,7 +246,9 @@ class Monitor:
             try:
                 self.tracker.close(end)
             except Exception as exc:
-                logging.getLogger(__name__).error("Ошибка обработки (%s)", type(exc).__name__)
+                logging.getLogger(__name__).error(
+                    "Ошибка обработки (%s)", type(exc).__name__
+                )
                 self.error = "Часть фрагментов не удалось сохранить."
             with self.lock:
                 self.events = [copy(e) for e in self.tracker.finished]

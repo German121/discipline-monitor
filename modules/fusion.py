@@ -11,8 +11,19 @@ GROUP = {
     "cell phone": "phone_usage",
     **dict.fromkeys(("cup", "wine glass", "bottle"), "drink"),
     **dict.fromkeys(
-        ("banana", "apple", "sandwich", "orange", "broccoli", "carrot",
-         "hot dog", "pizza", "donut", "cake"), "food"
+        (
+            "banana",
+            "apple",
+            "sandwich",
+            "orange",
+            "broccoli",
+            "carrot",
+            "hot dog",
+            "pizza",
+            "donut",
+            "cake",
+        ),
+        "food",
     ),
     **dict.fromkeys(("remote", "mouse", "book", "bowl", "toothbrush"), "other"),
 }
@@ -24,7 +35,9 @@ def crop(image, box):
     w, h = x2 - x, y2 - y
     cx, cy = (x2 + x) / 2, (y2 + y) / 2
     rw, rh = 0.65 * max(w, 0.68 * h), 0.65 * max(h, 0.68 * w)
-    roi = image[max(0, round(cy - rh)):round(cy + rh), max(0, round(cx - rw)):round(cx + rw)]
+    roi = image[
+        max(0, round(cy - rh)) : round(cy + rh), max(0, round(cx - rw)) : round(cx + rw)
+    ]
     return cv2.resize(roi, (160, 160))[:, :, ::-1]
 
 
@@ -79,6 +92,19 @@ def classify(kind, score, probs, original, supported=False):
     return kind, 0.75 * score + 0.25 * max(0.48, support)
 
 
+def distinguish_meal(result, pair, threshold=0.90):
+    if result is None or result[0] not in ("food", "drink") or pair is None:
+        return result
+    if len(pair) != 3 or not np.isfinite(pair).all():
+        return result
+    index = int(np.argmax(pair))
+    if index == 2 or pair[index] < threshold:
+        return result
+    # Дополнительная проверка уточняет тип уже найденного предмета.
+    # Оценка рамки и количество найденных предметов сохраняются.
+    return ("drink", "food")[index], result[1]
+
+
 class ClassroomDetector:
     def __init__(self):
         self.eyes = EyeLandmarks()
@@ -93,11 +119,16 @@ class ClassroomDetector:
         detections = self.combine(frame, general, lesson, confidence, enabled)
         if "sleeping" in enabled:
             closed = self.eyes.detect(frame)
-            detections = [d for d in detections if d.kind != "sleeping" or not any(
-                d.box[0] <= (eye.box[0] + eye.box[2]) / 2 <= d.box[2]
-                and d.box[1] <= (eye.box[1] + eye.box[3]) / 2 <= d.box[3]
-                for eye in closed
-            )]
+            detections = [
+                d
+                for d in detections
+                if d.kind != "sleeping"
+                or not any(
+                    d.box[0] <= (eye.box[0] + eye.box[2]) / 2 <= d.box[2]
+                    and d.box[1] <= (eye.box[1] + eye.box[3]) / 2 <= d.box[3]
+                    for eye in closed
+                )
+            ]
             detections.extend(closed)
         return detections
 
@@ -106,7 +137,9 @@ class ClassroomDetector:
         out = people.copy()
         if "sleeping" in enabled:
             out.extend(
-                d for d in lesson if d.kind == "sleeping"
+                d
+                for d in lesson
+                if d.kind == "sleeping"
                 and d.score >= max(0.49, confidence)
                 and any(
                     overlap(d.box, person.box) > 0.24
@@ -130,28 +163,37 @@ class ClassroomDetector:
         ranked = sorted(candidates, key=lambda item: -item[0].score)
         candidates = []
         for d, kind, original in ranked:
-            if any(kind == k and overlap(d.box, prev.box) > 0.75 for prev, k, _ in candidates):
+            if any(
+                kind == k and overlap(d.box, prev.box) > 0.75
+                for prev, k, _ in candidates
+            ):
                 continue
             candidates.append((d, kind, original))
             if len(candidates) == 10:
                 break
         batch = np.stack([crop(frame, d.box) for d, _, _ in candidates])
         tensor = np.ascontiguousarray(batch.transpose(0, 3, 1, 2), np.float32)
-        probs = np.empty((len(candidates), len(CLASSES)), dtype=np.float32)
-        food_model = getattr(self, "food_verifier", self.verifier)
-        # Новые веса проверяют только кандидатов на еду. Для остальных
-        # классов сохранена прежняя модель и её шкала оценок.
-        for is_food, model in ((False, self.verifier), (True, food_model)):
-            indices = [i for i, (_, kind, _) in enumerate(candidates) if (kind == "food") == is_food]
-            if indices:
-                probs[indices] = model.run(None, {"image": tensor[indices]})[0]
+        outputs = self.verifier.run(None, {"image": tensor})
+        probs = outputs[0].copy()
+        pair_probs = outputs[1] if len(outputs) > 1 else None
+        food_indices = [
+            i for i, (_, kind, _) in enumerate(candidates) if kind == "food"
+        ]
+        food_model = getattr(self, "food_verifier", None)
+        if food_indices and food_model is not None:
+            probs[food_indices] = food_model.run(None, {"image": tensor[food_indices]})[
+                0
+            ]
         objects = []
-        for (d, kind, original), prob in zip(candidates, probs):
+        for index, ((d, kind, original), prob) in enumerate(zip(candidates, probs)):
             supported = original and any(
                 alt.kind in GROUP and alt.score >= 0.25 and duplicate(d.box, alt.box)
                 for alt in general
             )
             result = classify(kind, d.score, prob, original, supported)
+            result = distinguish_meal(
+                result, None if pair_probs is None else pair_probs[index]
+            )
             if result is not None and result[1] >= confidence:
                 objects.append(Detection(result[0], d.box, result[1]))
         keep = []

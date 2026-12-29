@@ -50,10 +50,16 @@ class Clip:
     def __init__(self, path, size, fps, start):
         self.start, self.prev, self.size = start, -1, size
         self.file = av.open(str(path), "w", format="mp4")
-        self.stream = self.file.add_stream("libx264", rate=Fraction(fps).limit_denominator(1001))
+        self.stream = self.file.add_stream(
+            "libx264", rate=Fraction(fps).limit_denominator(1001)
+        )
         self.stream.width, self.stream.height = size
         self.stream.pix_fmt = "yuv420p"
-        self.stream.options = {"preset": "ultrafast", "crf": "24", "tune": "zerolatency"}
+        self.stream.options = {
+            "preset": "ultrafast",
+            "crf": "24",
+            "tune": "zerolatency",
+        }
         self.stream.thread_count = 1
         self.tick = Fraction(1, 90000)
         self.stream.time_base = self.stream.codec_context.time_base = self.tick
@@ -102,7 +108,8 @@ def match_cost(track, detection, elapsed=0.0):
     dx = abs(a[0] + a[2] - b[0] - b[2]) / 2
     lift = (
         track.kind in ("drink", "food", "phone_usage")
-        and elapsed >= 0.25 and dx < 0.70 * scale
+        and elapsed >= 0.25
+        and dx < 0.70 * scale
         and dist <= min(2.0, 0.85 + 2.2 * elapsed) * scale
     )
     if iou >= 0.12 or dist <= 0.85 * scale or lift:
@@ -124,14 +131,22 @@ class Tracker:
         self.number += 1
         path = self.folder / f"event_{self.number:03d}.mp4"
         track.event = Event(
-            self.number, track.kind, track.start, track.last, track.peak, path, track.snapshot
+            self.number,
+            track.kind,
+            track.start,
+            track.last,
+            track.peak,
+            path,
+            track.snapshot,
         )
         # Подхватываем кадры до первого срабатывания и до подтверждения события.
         before = [(t, jpg) for t, jpg in self.recent if t >= track.start - 2]
         first = before[0][0] if before else track.start
         track.clip = Clip(path, self.size, fps, first)
         for when, jpg in before:
-            track.clip.write(cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR), when)
+            track.clip.write(
+                cv2.imdecode(np.frombuffer(jpg, np.uint8), cv2.IMREAD_COLOR), when
+            )
 
     def _hit(self, tr, det, t, frame, fps):
         tr.box, tr.last, tr.gap = det.box, t, None
@@ -144,7 +159,11 @@ class Tracker:
             if len(tr.samples) >= 24:
                 tr.samples = tr.samples[::2]
                 tr.period *= 2
-        minimum = self.settings.eye_seconds if tr.evidence == "eyes" else self.settings.minimum
+        minimum = (
+            self.settings.eye_seconds
+            if tr.evidence == "eyes"
+            else self.settings.minimum
+        )
         if tr.event is None and t - tr.start >= minimum - 1e-6:
             self._open(tr, fps)
         if tr.event:
@@ -226,7 +245,11 @@ class Tracker:
                 self.tails.remove(tr)
                 self._finalize(tr)
         self.recent.append((t, photo(frame)))
-        while self.recent and t - self.recent[0][0] > max(self.settings.minimum, self.settings.eye_seconds) + 2.3:
+        while (
+            self.recent
+            and t - self.recent[0][0]
+            > max(self.settings.minimum, self.settings.eye_seconds) + 2.3
+        ):
             self.recent.popleft()
 
     def close(self, t):
@@ -236,6 +259,16 @@ class Tracker:
         while self.tails:
             self._finalize(self.tails.pop(0))
         self.recent.clear()
+
+    def confirmed(self, detection):
+        return any(
+            tr.event is not None
+            and tr.gap is None
+            and tr.kind == detection.kind
+            and tr.evidence == detection.evidence
+            and tr.box == detection.box
+            for tr in self.tracks
+        )
 
     def events(self):
         active = [tr.event for tr in self.tracks + self.tails if tr.event]

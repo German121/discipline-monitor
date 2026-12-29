@@ -8,6 +8,8 @@ import numpy as np
 from modules.detector import Detection
 from modules.eyes import EYES, closed_faces, frontal
 from modules.tracker import Settings, Tracker
+from modules.worker import Monitor
+from unittest.mock import Mock
 
 FRAME = np.full((160, 240, 3), 100, np.uint8)
 CLOSED = Detection("sleeping", (20, 20, 90, 110), 0.9, "eyes")
@@ -154,3 +156,21 @@ class EyeTests(TestCase):
         matrix[0, 0], matrix[0, 2] = np.cos(angle), np.sin(angle)
         matrix[2, 0], matrix[2, 2] = -np.sin(angle), np.cos(angle)
         self.assertFalse(frontal(matrix))
+
+    def test_sleep_overlay_requires_confirmed_duration(self):
+        detector = Mock()
+        detector.detect.return_value = [CLOSED]
+        run = Monitor(detector, Settings(stride=1, minimum=0, eye_seconds=2))
+        try:
+            for t in (0, 0.5, 1, 1.5):
+                run.process(FRAME, t, camera=True)
+                self.assertEqual(run.detections, [])
+            run.process(FRAME, 2, camera=True)
+            self.assertEqual([d.kind for d in run.detections], ["sleeping"])
+            self.assertEqual(len(run.tracker.events()), 1)
+            detector.detect.return_value = []
+            run.process(FRAME, 2.5, camera=True)
+            self.assertEqual(run.detections, [])
+        finally:
+            run.finish()
+            run.clear()

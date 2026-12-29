@@ -49,7 +49,7 @@ def browser_camera(run, run_id):
         {
             "box": list(map(int, det.box)),
             "person": det.kind == "person",
-            "text": "Глаза закрыты" if det.evidence == "eyes" else f"{DISPLAY[det.kind]} {det.score:.0%}",
+            "text": f"{DISPLAY[det.kind]} {det.score:.0%}",
         }
         for det in run.detections
     ]

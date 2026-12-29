@@ -41,7 +41,10 @@ class ModelTests(TestCase):
         self.assertEqual(model.general.size, 640)
         self.assertEqual(model.detect(FRAME, 0.30, LABELS), [])
         batch = np.zeros((2, 3, 160, 160), np.float32)
-        scores = model.verifier.run(None, {"image": batch})[0]
+        outputs = model.verifier.run(None, {"image": batch})
+        scores = outputs[0]
+        self.assertEqual(outputs[1].shape, (2, 3))
+        np.testing.assert_allclose(outputs[1].sum(axis=1), 1, atol=1e-5)
         self.assertEqual(scores.shape, (2, 4))
         np.testing.assert_allclose(scores.sum(axis=1), 1, atol=1e-5)
 
@@ -80,7 +83,11 @@ class ModelTests(TestCase):
 
     def test_letterbox_and_filters(self):
         model = Detector.__new__(Detector)
-        model.size, model.input, model.names = 200, "images", {0: "phone_usage", 1: "food"}
+        model.size, model.input, model.names = (
+            200,
+            "images",
+            {0: "phone_usage", 1: "food"},
+        )
         model.net = Mock()
         boxes = [
             [10, 60, 45, 80, 0.91, 0],
@@ -98,7 +105,9 @@ class FaceTests(TestCase):
     def test_import_and_export(self):
         for dimension in (128, 512):
             for protocol in (4, 5):
-                data = pickle.dumps({"P1": np.ones(dimension, np.float32)}, protocol=protocol)
+                data = pickle.dumps(
+                    {"P1": np.ones(dimension, np.float32)}, protocol=protocol
+                )
                 db = read_db(dump_db(read_db(data)))
                 self.assertEqual(db["P1"].vector.size, dimension)
                 self.assertAlmostEqual(np.linalg.norm(db["P1"].vector), 1.0, places=5)
@@ -210,7 +219,9 @@ class EventTests(TestCase):
         run = self.new_monitor(source="Ссылка")
         with TemporaryDirectory() as folder:
             file = Path(folder) / "video.avi"
-            out = cv2.VideoWriter(str(file), cv2.VideoWriter_fourcc(*"MJPG"), 10.0, (180, 100))
+            out = cv2.VideoWriter(
+                str(file), cv2.VideoWriter_fourcc(*"MJPG"), 10.0, (180, 100)
+            )
             for _ in range(20):
                 out.write(FRAME)
             out.release()
@@ -230,7 +241,10 @@ class EventTests(TestCase):
         csv = csv_report(run.events)
         self.assertIn("Телефон", csv.decode("utf-8-sig"))
         with ZipFile(BytesIO(package(doc, csv, run.events))) as zip_file:
-            self.assertEqual(set(zip_file.namelist()), {"journal.csv", "report.docx", "event_001.mp4"})
+            self.assertEqual(
+                set(zip_file.namelist()),
+                {"journal.csv", "report.docx", "event_001.mp4"},
+            )
             self.assertIsNone(zip_file.testzip())
 
     def test_reconnect_lost_stream(self):
