@@ -140,6 +140,11 @@ def inputs(locked):
             disabled=locked,
             help="Косинусное сходство. При слабом совпадении имя остаётся неизвестным.",
         )
+        eye_seconds = st.slider(
+            "Закрытые глаза, с", 1.0, 5.0, 2.0, 0.25,
+            disabled=locked,
+            help="Событие «Сон» появится при непрерывном закрытии обоих глаз. Открытие глаз или потеря лица сбрасывает отсчёт. Лицо должно быть хорошо видно.",
+        )
         st.divider()
         st.markdown("##### События")
         cs = st.container(key="class_filter").columns(2, gap="small")
@@ -163,7 +168,7 @@ def inputs(locked):
         st.caption("Для записи нужно согласие участников.")
     return (
         source,
-        Settings(conf, buffer, stride, minimum, threshold, enabled),
+        Settings(conf, buffer, stride, minimum, threshold, enabled, eye_seconds),
         hide and source != "Камера",
         direct,
     )

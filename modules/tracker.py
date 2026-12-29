@@ -22,6 +22,7 @@ class Settings:
     minimum: float = 2.0
     similarity: float = 0.363
     classes: tuple = tuple(LABELS)
+    eye_seconds: float = 2.0
 
 
 @dataclass
@@ -88,6 +89,7 @@ class Track:
     event: Event | None = None
     next_sample: float = 0.0
     period: float = 0.35
+    evidence: str = ""
 
 
 def match_cost(track, detection, elapsed=0.0):
@@ -142,7 +144,8 @@ class Tracker:
             if len(tr.samples) >= 24:
                 tr.samples = tr.samples[::2]
                 tr.period *= 2
-        if tr.event is None and t - tr.start >= self.settings.minimum - 1e-6:
+        minimum = self.settings.eye_seconds if tr.evidence == "eyes" else self.settings.minimum
+        if tr.event is None and t - tr.start >= minimum - 1e-6:
             self._open(tr, fps)
         if tr.event:
             tr.event.end, tr.event.score, tr.event.snapshot = t, tr.peak, tr.snapshot
@@ -163,6 +166,8 @@ class Tracker:
         self.finished.append(e)
 
     def _expired(self, tr, t, fps):
+        if tr.evidence == "eyes":
+            return tr.gap is not None or t - tr.last > 1.5
         if tr.gap is None:
             return False
         if tr.event:
@@ -178,7 +183,7 @@ class Tracker:
             if self._expired(tr, t, fps):
                 continue
             for j, det in enumerate(detections):
-                if tr.kind == det.kind:
+                if tr.kind == det.kind and tr.evidence == det.evidence:
                     cost = match_cost(tr, det, t - tr.last)
                     if cost is not None:
                         pairs.append((*cost, i, j))
@@ -200,7 +205,7 @@ class Tracker:
         self.tracks = surviving
         for j, det in enumerate(detections):
             if j not in used:
-                tr = Track(det.kind, det.box, t, t)
+                tr = Track(det.kind, det.box, t, t, evidence=det.evidence)
                 self.tracks.append(tr)
                 self._hit(tr, det, t, frame, fps)
 
@@ -221,7 +226,7 @@ class Tracker:
                 self.tails.remove(tr)
                 self._finalize(tr)
         self.recent.append((t, photo(frame)))
-        while self.recent and t - self.recent[0][0] > self.settings.minimum + 2.3:
+        while self.recent and t - self.recent[0][0] > max(self.settings.minimum, self.settings.eye_seconds) + 2.3:
             self.recent.popleft()
 
     def close(self, t):

@@ -37,6 +37,7 @@ class ModelTests(TestCase):
 
     def test_models_together(self):
         model = ClassroomDetector()
+        self.addCleanup(model.eyes.model.close)
         self.assertEqual(model.general.size, 640)
         self.assertEqual(model.detect(FRAME, 0.30, LABELS), [])
         batch = np.zeros((2, 3, 160, 160), np.float32)

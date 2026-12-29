@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from .detector import LABELS, ROOT, Detection, Detector, overlap, session
+from .eyes import EyeLandmarks
 
 CLASSES = ("phone_usage", "drink", "food", "other")
 GROUP = {
@@ -80,6 +81,7 @@ def classify(kind, score, probs, original, supported=False):
 
 class ClassroomDetector:
     def __init__(self):
+        self.eyes = EyeLandmarks()
         self.lesson = Detector()
         self.general = Detector(ROOT / "models" / "coco.onnx", ("person", *GROUP))
         self.verifier = session(ROOT / "models" / "objects.onnx")
@@ -87,7 +89,16 @@ class ClassroomDetector:
     def detect(self, frame, confidence, enabled):
         general = self.general.detect(frame, 0.06, (*GROUP, "person"))
         lesson = self.lesson.detect(frame, 0.065, LABELS)
-        return self.combine(frame, general, lesson, confidence, enabled)
+        detections = self.combine(frame, general, lesson, confidence, enabled)
+        if "sleeping" in enabled:
+            closed = self.eyes.detect(frame)
+            detections = [d for d in detections if d.kind != "sleeping" or not any(
+                d.box[0] <= (eye.box[0] + eye.box[2]) / 2 <= d.box[2]
+                and d.box[1] <= (eye.box[1] + eye.box[3]) / 2 <= d.box[3]
+                for eye in closed
+            )]
+            detections.extend(closed)
+        return detections
 
     def combine(self, frame, general, lesson, confidence, enabled):
         people = [d for d in general if d.kind == "person" and d.score >= 0.25][:12]

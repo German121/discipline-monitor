@@ -27,6 +27,7 @@ class Detection:
     kind: str
     box: tuple
     score: float
+    evidence: str = ""
 
 
 def session(path):
@@ -87,7 +88,8 @@ def annotate(image, detections):
     for d in detections:
         x, y, x2, y2 = d.box
         color = COLORS[d.kind]
-        text = f"{TAGS[d.kind]}  {d.score:.0%}"
+        tag = "Eyes closed" if d.evidence == "eyes" else TAGS[d.kind]
+        text = f"{tag}  {d.score:.0%}"
         scale = max(0.45, min(0.9, image.shape[1] / 1480))
         (tw, th), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 2)
         tx = max(0, min(x, image.shape[1] - tw - 15))
