@@ -21,18 +21,22 @@
     color: #576478;
     font-size: .875rem;
 }
-[data-testid="stMain"] [data-testid="stCaptionContainer"] p { color: #576478 !important; }
+[data-testid="stCaptionContainer"] { opacity: 1 !important; }
+[data-testid="stMain"] [data-testid="stCaptionContainer"] p { color: #576478; }
 .details {
     margin-top: 1rem;
     padding-top: .85rem;
     font-size: .8rem;
     border-top: 1px solid #d6dce6;
 }
-[data-baseweb="tab-list"] { gap: 1.75rem !important; }
-[data-baseweb="tab"] p { font-size: .98rem; }
-[data-baseweb="tab"][aria-selected="true"] p { font-weight: 650; }
-[data-baseweb="tab-highlight"] { background: #d49429 !important; height: 3px !important; }
-[data-baseweb="tab-panel"] { padding-top: 1.45rem; }
+[data-testid="stTabs"] [role="tablist"] { gap: 1.75rem !important; }
+[data-testid="stTab"] p { font-size: .95rem; }
+[data-testid="stTab"][aria-selected="true"] p { font-weight: 650; }
+[data-testid="stTab"][aria-selected="true"] .react-aria-SelectionIndicator {
+    background-color: #d49429;
+    height: 3px;
+}
+[data-testid="stTabPanel"] { padding-top: 1.25rem; }
 [data-testid="stMain"] :is(h3, h4, h5) {
     font-weight: 630;
     line-height: 1.4;
@@ -97,15 +101,16 @@
     overflow: hidden;
 }
 [data-testid="stSidebar"] .st-key-video_source label {
+    display: flex;
     background: #2b3950;
     justify-content: center;
     align-items: center;
     width: 100%;
-    min-height: 2.25rem;
+    min-height: 2.375rem;
     white-space: nowrap;
 }
-.st-key-video_source label > div:not(:has(p)) { display: none !important; }
-.st-key-video_source label > div:has(p) { padding: 0 !important; margin: 0 !important; }
+.st-key-video_source label div:has(+ [data-testid="stMarkdownContainer"]) { display: none; }
+.st-key-video_source label p { color: #eef3fb; }
 .st-key-video_source label:has(input:checked) { background: #f3bd58 !important; }
 .st-key-video_source label:has(input:checked) p { color: #192334; font-weight: 650; }
 .st-key-video_source label:not(:has(input:disabled)):hover { background: #42526a; }
@@ -217,8 +222,8 @@
 }
 @media (max-width: 760px) {
     [data-testid="stMainBlockContainer"] { padding: 3.5rem 1rem 1.5rem; }
-    [data-baseweb="tab-list"] { gap: .85rem !important; }
-    [data-baseweb="tab"] p { font-size: .82rem !important; }
+    [data-testid="stTabs"] [role="tablist"] { gap: .85rem !important; }
+    [data-testid="stTab"] p { font-size: .82rem !important; }
     .mast .main-title { font-size: 1.65rem; }
     .mast span { font-size: .8rem; }
     .screen svg { width: 42px; height: 38px; margin-bottom: .4rem; }
