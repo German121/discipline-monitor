@@ -85,6 +85,7 @@ class ClassroomDetector:
         self.lesson = Detector()
         self.general = Detector(ROOT / "models" / "coco.onnx", ("person", *GROUP))
         self.verifier = session(ROOT / "models" / "objects.onnx")
+        self.food_verifier = session(ROOT / "models" / "food.onnx")
 
     def detect(self, frame, confidence, enabled):
         general = self.general.detect(frame, 0.06, (*GROUP, "person"))
@@ -136,7 +137,14 @@ class ClassroomDetector:
                 break
         batch = np.stack([crop(frame, d.box) for d, _, _ in candidates])
         tensor = np.ascontiguousarray(batch.transpose(0, 3, 1, 2), np.float32)
-        probs = self.verifier.run(None, {"image": tensor})[0]
+        probs = np.empty((len(candidates), len(CLASSES)), dtype=np.float32)
+        food_model = getattr(self, "food_verifier", self.verifier)
+        # Новые веса проверяют только кандидатов на еду. Для остальных
+        # классов сохранена прежняя модель и её шкала оценок.
+        for is_food, model in ((False, self.verifier), (True, food_model)):
+            indices = [i for i, (_, kind, _) in enumerate(candidates) if (kind == "food") == is_food]
+            if indices:
+                probs[indices] = model.run(None, {"image": tensor[indices]})[0]
         objects = []
         for (d, kind, original), prob in zip(candidates, probs):
             supported = original and any(

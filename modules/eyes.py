@@ -35,7 +35,9 @@ def closed_faces(result, width, height):
         x2, y2 = np.minimum((width - 1, height - 1), high).astype(int)
         if x2 - x < 45 or y2 - y < 45:
             continue
-        detections.append(Detection("sleeping", (int(x), int(y), int(x2), int(y2)), blink, "eyes"))
+        detections.append(
+            Detection("sleeping", (int(x), int(y), int(x2), int(y2)), blink, "eyes")
+        )
     return detections
 
 
@@ -47,7 +49,9 @@ class EyeLandmarks:
         self.mp, self.lock = mp, Lock()
         self.model = vision.FaceLandmarker.create_from_options(
             vision.FaceLandmarkerOptions(
-                base_options=BaseOptions(model_asset_path=str(ROOT / "models" / "face_landmarker.task")),
+                base_options=BaseOptions(
+                    model_asset_path=str(ROOT / "models" / "face_landmarker.task")
+                ),
                 running_mode=vision.RunningMode.IMAGE,
                 num_faces=4,
                 output_face_blendshapes=True,
@@ -60,7 +64,10 @@ class EyeLandmarks:
         height, width = frame.shape[:2]
         scale = min(1.0, 960 / max(width, height))
         image = cv2.resize(frame, None, fx=scale, fy=scale) if scale < 1 else frame
-        image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+        image = self.mp.Image(
+            image_format=self.mp.ImageFormat.SRGB,
+            data=cv2.cvtColor(image, cv2.COLOR_BGR2RGB),
+        )
         # IMAGE не переносит состояние лица между посетителями приложения.
         with self.lock:
             result = self.model.detect(image)

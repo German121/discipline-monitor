@@ -25,6 +25,7 @@ def check_cloud(browser):
         expect(app.get_by_text("MobileNetV3", exact=False)).to_be_visible(timeout=30000)
         expect(app.get_by_text("Камера выключена", exact=True)).to_be_visible(timeout=30000)
         expect(app.get_by_text("С именем", exact=True)).to_be_visible(timeout=30000)
+        expect(app.get_by_test_id("stSlider").filter(has_text="Закрытые глаза, с").get_by_role("slider")).to_have_value("2", timeout=30000)
         expect(app.locator(".mast .main-title")).to_be_visible(timeout=15000)
         app.get_by_role("button", name="Запустить").click(timeout=15000)
         expect(
