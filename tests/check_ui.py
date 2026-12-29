@@ -25,6 +25,7 @@ def check_cloud(browser):
         expect(app.get_by_text("MobileNetV3", exact=False)).to_be_visible(timeout=30000)
         expect(app.get_by_text("Камера выключена", exact=True)).to_be_visible(timeout=30000)
         expect(app.get_by_text("С именем", exact=True)).to_be_visible(timeout=30000)
+        expect(app.locator(".mast .main-title")).to_be_visible(timeout=15000)
         app.get_by_role("button", name="Запустить").click(timeout=15000)
         expect(
             app.get_by_text(re.compile(r"Камера включена.*Кадров — (?:[6-9]|[1-9][0-9]+)"))
@@ -156,6 +157,10 @@ with sync_playwright() as p:
         expect(mobile.get_by_text("Камера выключена", exact=True)).to_be_visible(timeout=20000)
         expect(mobile.get_by_role("button", name="Запустить")).to_be_in_viewport()
         mobile.screenshot(path=out / "phone.png", animations="disabled")
+        mobile.get_by_role("button", name="Запустить").click(trial=True, timeout=5000)
+        for title in ("Запустить", "Остановить"):
+            rect = mobile.get_by_role("button", name=title).bounding_box()
+            assert rect and rect["x"] >= 0 and rect["x"] + rect["width"] <= 391, (title, rect)
         mobile.close()
     except Exception:
         for frame in page.frames[1:]:

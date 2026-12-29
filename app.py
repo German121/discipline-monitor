@@ -20,7 +20,7 @@ st.set_page_config(
     page_title="Мониторинг занятия",
     page_icon=":material/center_focus_strong:",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 st.markdown(
     "<style>" + (ROOT / "style.css").read_text(encoding="utf-8") + "</style>", unsafe_allow_html=True
@@ -141,7 +141,7 @@ def inputs(locked):
         )
         st.divider()
         st.markdown("##### События")
-        cs = st.columns(2, gap="small")
+        cs = st.container(key="class_filter").columns(2, gap="small")
         enabled = tuple(
             k for i, (k, v) in enumerate(LABELS.items()) if cs[i % 2].checkbox(v, True, disabled=locked)
         )
@@ -286,7 +286,7 @@ def panel(source, cfg, hidden, locked, direct):
         )
         if not cfg.classes:
             st.warning("Отметьте хотя бы один тип события.")
-        x, y = st.columns(2, gap="small")
+        x, y = st.container(key="transport").columns(2, gap="small")
         if x.button(
             "Начать заново" if run and not locked else "Запустить",
             type="primary",
@@ -356,8 +356,8 @@ def panel(source, cfg, hidden, locked, direct):
 active = ss.monitor is not None and ss.monitor.running
 source, cfg, hidden, direct = inputs(active)
 st.markdown(
-    '<header class="mast"><h1>Мониторинг дисциплины</h1>'
-    '<span>Проектная работа № 6, часть 2</span></header>',
+    '<div class="mast"><div class="main-title" role="heading" aria-level="1">Мониторинг дисциплины</div>'
+    '<span>Проектная работа № 6, часть 2</span></div>',
     unsafe_allow_html=True,
 )
 main, faces, sample = st.tabs(["Мониторинг", "База лиц", "Пример результата"])

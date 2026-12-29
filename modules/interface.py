@@ -163,7 +163,7 @@ def journal(events, selected):
         st.markdown(
             '<div class="journal-head"><span>Начало</span><span>Событие</span><span>Участник</span></div>'
             '<div class="empty"><b>Записей пока нет</b>'
-            '<span>Здесь появятся события, которые продлились дольше заданного минимума.</span></div>',
+            '<span>После запуска здесь появятся отмеченные эпизоды.</span></div>',
             unsafe_allow_html=True,
         )
     st.markdown("##### События по типам")
