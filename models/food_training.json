@@ -710,8 +710,12 @@
     "reading_check_seconds": 42,
     "reading_frames": 84,
     "false_eye_events": 0,
-    "temporal_unit_tests": 8,
-    "physical_webcam_verified": false
+    "temporal_unit_tests": 9,
+    "physical_webcam_verified": false,
+    "head_pitch_limit_degrees": 18,
+    "head_yaw_limit_degrees": 25,
+    "actual_model_closed_eye_smoke": true,
+    "full_recording_false_eye_events": 0
   },
   "baseline_object_model_git_sha": "19f4c992f3be5a56cf2dfa447d1b7a853f4f4eab",
   "food_model_git_sha": "12dc7f0cadca82b78ed104f0d679f99a621f8321",
@@ -757,5 +761,36 @@
       }
     }
   },
-  "selected_policy": "Fine-tuned verifier for food candidates only; baseline verifier for other candidates"
+  "selected_policy": "Fine-tuned verifier for food candidates only; baseline verifier for other candidates",
+  "full_pipeline_replay": {
+    "frames": 646,
+    "error": "",
+    "events": [
+      [
+        "food",
+        0.0,
+        14.064
+      ],
+      [
+        "phone_usage",
+        46.224,
+        54.768
+      ],
+      [
+        "drink",
+        90.448,
+        97.984
+      ],
+      [
+        "sleeping",
+        131.152,
+        150.24
+      ],
+      [
+        "food",
+        200.0,
+        239.695
+      ]
+    ]
+  }
 }

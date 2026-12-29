@@ -18,9 +18,29 @@ def eye_ratio(points, indices):
     return float((np.linalg.norm(b - f) + np.linalg.norm(c - e)) / (2 * width))
 
 
+def frontal(matrix):
+    matrix = np.asarray(matrix, dtype=float)
+    if matrix.shape != (4, 4) or not np.isfinite(matrix).all():
+        return False
+    rotation = matrix[:3, :3]
+    if np.linalg.det(rotation) <= 1e-6:
+        return False
+    pitch = np.degrees(np.arctan2(rotation[2, 1], rotation[2, 2]))
+    yaw = np.degrees(
+        np.arctan2(-rotation[2, 0], np.hypot(rotation[2, 1], rotation[2, 2]))
+    )
+    return abs(pitch) <= 18 and abs(yaw) <= 25
+
+
 def closed_faces(result, width, height):
     detections = []
-    for landmarks, blendshapes in zip(result.face_landmarks, result.face_blendshapes):
+    for landmarks, blendshapes, matrix in zip(
+        result.face_landmarks,
+        result.face_blendshapes,
+        result.facial_transformation_matrixes,
+    ):
+        if not frontal(matrix):
+            continue
         points = np.array([(p.x * width, p.y * height) for p in landmarks])
         if len(points) < 468 or not np.isfinite(points).all():
             continue
@@ -55,6 +75,7 @@ class EyeLandmarks:
                 running_mode=vision.RunningMode.IMAGE,
                 num_faces=4,
                 output_face_blendshapes=True,
+                output_facial_transformation_matrixes=True,
                 min_face_detection_confidence=0.5,
                 min_face_presence_confidence=0.5,
             )

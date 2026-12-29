@@ -151,6 +151,10 @@ with sync_playwright() as p:
         expect(page.get_by_role("button", name="Очистить журнал")).to_be_disabled(timeout=15000)
         expect(page.get_by_text("Отчёт и фрагменты", exact=True)).to_have_count(0)
         expect(page.get_by_text("Камера выключена", exact=True)).to_be_visible()
+        # Оба режима проверяются в отдельных сеансах, чтобы Chromium
+        # завершил захват предыдущим компонентом перед новым соединением.
+        page.goto("http://127.0.0.1:8501/?camera=1")
+        expect(page.get_by_text("Камера выключена", exact=True)).to_be_visible(timeout=20000)
         page.get_by_text("WebRTC", exact=True).click()
         expect(page.get_by_role("slider").nth(3)).to_have_value("4", timeout=10000)
         page.get_by_role("button", name="Запустить").click(timeout=15000)

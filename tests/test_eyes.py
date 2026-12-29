@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 from unittest import TestCase
 import numpy as np
 from modules.detector import Detection
-from modules.eyes import EYES, closed_faces
+from modules.eyes import EYES, closed_faces, frontal
 from modules.tracker import Settings, Tracker
 
 FRAME = np.full((160, 240, 3), 100, np.uint8)
@@ -129,8 +129,28 @@ class EyeTests(TestCase):
                 NS(category_name="eyeBlink" + k, score=v)
                 for k, v in zip(("Left", "Right"), blink)
             ]
-            return NS(face_landmarks=[pts], face_blendshapes=[bs])
+            return NS(
+                face_landmarks=[pts],
+                face_blendshapes=[bs],
+                facial_transformation_matrixes=[np.eye(4)],
+            )
 
         self.assertEqual(len(closed_faces(result(), 240, 160)), 1)
         for r in (result(blink=(0.9, 0.1)), result(opening=8), result(tiny=True)):
             self.assertEqual(closed_faces(r, 240, 160), [])
+
+    def test_looking_down_and_turning_do_not_confirm_closed_eyes(self):
+        self.assertTrue(frontal(np.eye(4)))
+        for pitch in (25, -25):
+            angle = np.radians(pitch)
+            matrix = np.eye(4)
+            matrix[1:3, 1:3] = [
+                [np.cos(angle), -np.sin(angle)],
+                [np.sin(angle), np.cos(angle)],
+            ]
+            self.assertFalse(frontal(matrix))
+        angle = np.radians(35)
+        matrix = np.eye(4)
+        matrix[0, 0], matrix[0, 2] = np.cos(angle), np.sin(angle)
+        matrix[2, 0], matrix[2, 2] = -np.sin(angle), np.cos(angle)
+        self.assertFalse(frontal(matrix))
