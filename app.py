@@ -70,13 +70,21 @@ def start(source, settings, upload, address):
 
 def inputs(locked):
     with st.sidebar:
-        st.markdown('<div class="brand"><b>◉</b> Наблюдение</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="side-title"><svg width="22" height="22" viewBox="0 0 24 24" '
+            'stroke="currentColor" fill="none" stroke-width="1.7" aria-hidden="true">'
+            '<path d="M2 6h5m5 0h10M2 17h11m5 0h4"/>'
+            '<circle cx="9.5" cy="6" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>'
+            '</svg>Настройки</div>',
+            unsafe_allow_html=True,
+        )
         st.markdown("##### Источник видео")
         source = st.radio(
             "Источник",
             ["Файл", "Ссылка", "Камера"],
             index=2 if st.query_params.get("camera", os.getenv("MONITOR_START_CAMERA")) == "1" else 0,
             horizontal=True,
+            key="video_source",
             disabled=locked,
             label_visibility="collapsed",
         )
@@ -92,9 +100,9 @@ def inputs(locked):
                 == "Через Streamlit"
             )
         st.divider()
-        st.markdown("##### Параметры детекции")
+        st.markdown("##### Распознавание")
         conf = st.slider(
-            "Порог для предметов",
+            "Порог уверенности",
             0.10,
             1.0,
             0.30,
@@ -103,7 +111,7 @@ def inputs(locked):
             help="Оценка учитывает детектор и проверку предмета. Увеличьте порог при ложных срабатываниях.",
         )
         minimum = st.slider(
-            "Минимальная длительность, с",
+            "Минимум для события, с",
             0.0,
             5.0,
             1.0 if direct else 2.0,
@@ -131,7 +139,8 @@ def inputs(locked):
             disabled=locked,
             help="Косинусное сходство. При слабом совпадении имя остаётся неизвестным.",
         )
-        st.markdown("##### Типы нарушений")
+        st.divider()
+        st.markdown("##### События")
         cs = st.columns(2, gap="small")
         enabled = tuple(
             k for i, (k, v) in enumerate(LABELS.items()) if cs[i % 2].checkbox(v, True, disabled=locked)
@@ -150,7 +159,7 @@ def inputs(locked):
         ):
             reset()
             st.rerun()
-        st.caption("Запускайте мониторинг с согласия участников. Результаты требуют проверки.")
+        st.caption("Для записи нужно согласие участников.")
     return (
         source,
         Settings(conf, buffer, stride, minimum, threshold, enabled),
@@ -190,7 +199,7 @@ def camera(run):
     )
 
 
-def preview(state, hidden):
+def preview(state, hidden, source, ready):
     if state and state["image"]:
         st.empty().image(state["hidden"] if hidden else state["image"], width="stretch")
         if state["total"]:
@@ -202,14 +211,37 @@ def preview(state, hidden):
     elif state and state["running"]:
         st.info(state["status"] + "…")
     else:
+        label = {
+            "Камера": "Камера выключена",
+            "Ссылка": "Нет подключения",
+            "Файл": "Видео не выбрано",
+        }[source]
+        hint = {
+            "Камера": "Нажмите «Запустить» и разрешите доступ к камере",
+            "Ссылка": "Укажите адрес видео под окном просмотра",
+            "Файл": "Выберите видео под окном просмотра",
+        }[source]
+        if ready and source != "Камера":
+            label, hint = "Источник выбран", "Нажмите «Запустить» для просмотра"
+        drawing = {
+            "Камера": (
+                '<rect x="5" y="12" width="35" height="28" rx="4"/>'
+                '<path d="M40 21 53 14V38L40 31Z"/><circle cx="14" cy="20" r="2"/>'
+            ),
+            "Ссылка": (
+                '<path d="m24 20 7-7a11 11 0 0 1 16 16l-7 7M34 32l-7 7a11 11 0 0 1-16-16l7-7M21 34l16-16"/>'
+            ),
+            "Файл": (
+                '<rect x="6" y="8" width="46" height="36" rx="2"/>'
+                '<path d="M13 8v36M45 8v36M6 17h7M6 26h7M6 35h7M45 17h7M45 26h7M45 35h7M24 18l12 8-12 8Z"/>'
+            ),
+        }[source]
         st.markdown(
-            """<div class="screen">
-          <svg width="62" height="56" viewBox="0 0 62 56" fill="none" aria-hidden="true">
-          <path d="M4 19V6H18 M44 6H58V19 M4 37V50H18 M44 50H58V37" stroke="#85c6b0"
-           stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M25 18L41 28L25 38Z" fill="#bfedda"/></svg>
-          <strong>Область просмотра</strong><span>После запуска здесь появятся кадры с отметками модели</span>
-          </div>""",
+            f"""<div class="screen">
+            <svg width="58" height="52" viewBox="0 0 58 52" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">{drawing}</svg>
+            <strong>{label}</strong><span>{hint}</span>
+            <div class="timecode">00:00.0</div></div>""",
             unsafe_allow_html=True,
         )
 
@@ -217,9 +249,17 @@ def preview(state, hidden):
 def panel(source, cfg, hidden, locked, direct):
     run = ss.monitor
     refresh_live = locked
-    a, b = st.columns([1.65, 1], gap="large")
+    a, b = st.columns([1.82, 1], gap="large")
     with a:
-        st.markdown("#### Видео")
+        st.markdown("#### Область просмотра")
+        if source == "Камера" and locked:
+            if direct:
+                from modules.browser_camera import browser_camera
+
+                browser_camera(run, ss.run_id)
+            else:
+                refresh_live = camera(run).state.playing or not run.running
+        left_slot = st.empty()
         upload, address = None, ""
         if source == "Файл":
             upload = st.file_uploader(
@@ -237,11 +277,6 @@ def panel(source, cfg, hidden, locked, direct):
                 disabled=locked,
                 max_chars=2048,
             )
-        else:
-            st.caption(
-                "Нажмите «Запустить» и разрешите камеру. Покажите предмет на уровне груди "
-                "на 3–5 секунд. Человек отмечается отдельно от событий. Кадры передаются серверу для обработки. Звук отключён."
-            )
         ready = (
             upload is not None
             if source == "Файл"
@@ -251,14 +286,14 @@ def panel(source, cfg, hidden, locked, direct):
         )
         if not cfg.classes:
             st.warning("Отметьте хотя бы один тип события.")
-        x, y = st.columns([1.55, 1])
+        x, y = st.columns(2, gap="small")
         if x.button(
             "Начать заново" if run and not locked else "Запустить",
             type="primary",
             width="stretch",
             icon=":material/play_arrow:",
             disabled=locked or not ready or not cfg.classes,
-            help="Новый запуск заменяет предыдущий журнал. Сохраните нужные файлы заранее.",
+            help="При новом запуске текущий журнал будет очищен." if run and not locked else None,
         ):
             try:
                 start(source, cfg, upload, address)
@@ -279,17 +314,13 @@ def panel(source, cfg, hidden, locked, direct):
             disabled=not locked,
             on_click=run.cancel if locked else None,
         )
-        if source == "Камера" and locked:
-            if direct:
-                from modules.browser_camera import browser_camera
+        if source == "Камера":
+            st.caption(
+                "Покажите предмет на уровне груди на 3–5 секунд. "
+                "На сервер передаётся только видео без звука."
+            )
 
-                browser_camera(run, ss.run_id)
-            else:
-                # Во время согласования WebRTC сам перезапускает страницу.
-                # Запускаем таймер журнала после подключения камеры.
-                refresh_live = camera(run).state.playing or not run.running
-
-    left_slot, right_slot = a.empty(), b.empty()
+    right_slot = b.empty()
 
     @st.fragment(run_every=0.45 if refresh_live else None)
     def refresh():
@@ -311,7 +342,7 @@ def panel(source, cfg, hidden, locked, direct):
                             "Если видео не появляется, нажмите «Остановить» и выберите «Через Streamlit»."
                         )
             else:
-                preview(state, hidden)
+                preview(state, hidden, source, ready)
             if state and state["error"]:
                 st.error(state["error"])
         with right_slot.container():
@@ -325,10 +356,10 @@ def panel(source, cfg, hidden, locked, direct):
 active = ss.monitor is not None and ss.monitor.running
 source, cfg, hidden, direct = inputs(active)
 st.markdown(
-    '<div class="kicker">ПРОЕКТНАЯ РАБОТА № 6 &nbsp; / &nbsp; ЧАСТЬ 2</div>', unsafe_allow_html=True
+    '<header class="mast"><h1>Мониторинг дисциплины</h1>'
+    '<span>Проектная работа № 6, часть 2</span></header>',
+    unsafe_allow_html=True,
 )
-st.title("Мониторинг дисциплины на занятиях")
-st.caption(f"YOLO26s + YOLO26n   ·   MobileNetV3   ·   Лиц в базе — {len(ss.students)}")
 main, faces, sample = st.tabs(["Мониторинг", "База лиц", "Пример результата"])
 with main:
     panel(source, cfg, hidden, active, direct)
@@ -336,3 +367,9 @@ with faces:
     registry(active, load_faces)
 with sample:
     example()
+
+st.markdown(
+    '<div class="details"><span>YOLO26s, YOLO26n, MobileNetV3</span>'
+    f'<span>Участников в базе — {len(ss.students)}</span></div>',
+    unsafe_allow_html=True,
+)

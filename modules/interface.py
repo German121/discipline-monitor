@@ -20,11 +20,11 @@ def registry(locked, load_faces):
         st.info("Чтобы изменить базу, остановите мониторинг.")
     if ss.get("notice"):
         st.success(ss.pop("notice"))
-    left, right = st.columns([1.22, 1], gap="large")
+    left, right = st.columns([1.15, 1], gap="large")
     with left:
         st.subheader("Регистрация")
         st.caption(
-            "Понадобится согласие участника. На каждом снимке должно быть одно хорошо видимое лицо."
+            "Добавьте от 1 до 10 снимков с согласия участника. На каждом снимке должно быть одно лицо."
         )
         seq = ss.form_id
         name = st.text_input(
@@ -67,6 +67,7 @@ def registry(locked, load_faces):
                 st.error(
                     "Не удалось прочитать фото или загрузить модель. Проверьте файлы и соединение."
                 )
+        st.divider()
         st.markdown("#### Импорт из первой части")
         saved = st.file_uploader(
             "База faces_db.pkl", type=["pkl"], disabled=locked, max_upload_size=2, key=f"db_{seq}"
@@ -87,11 +88,12 @@ def registry(locked, load_faces):
             except ValueError as exc:
                 st.warning(str(exc))
     with right:
-        st.subheader(f"Участники · {len(db)}")
+        st.subheader(f"Участники ({len(db)})")
         st.caption("YuNet / SFace · 128 признаков" if dim == 128 else "SCRFD / ArcFace · 512 признаков")
         if not db:
             st.markdown(
-                '<div class="empty">База пока пуста. Можно добавить студента по фото или загрузить базу из первой части.</div>',
+                '<div class="empty"><b>Нет зарегистрированных участников</b>'
+                '<span>Добавьте фотографии или загрузите готовую базу.</span></div>',
                 unsafe_allow_html=True,
             )
         for name, student in list(db.items()):
@@ -115,7 +117,7 @@ def registry(locked, load_faces):
                 width="stretch",
             )
         st.caption(
-            "База действует в этой вкладке. Храните выгруженные векторы и отчёты у себя. Для открытой демонстрации используйте условные имена."
+            "База доступна до закрытия вкладки. Для показа используйте условные имена."
         )
 
 
@@ -127,7 +129,7 @@ def journal(events, selected):
     st.markdown(
         '<div class="counters">'
         + "".join(
-            f"<div><strong>{num}</strong><span>{caption}</span></div>"
+            f"<div><span>{caption}</span><strong>{num}</strong></div>"
             for caption, num in [("Всего", len(events)), ("Сейчас", active), ("С именем", known)]
         )
         + "</div>",
@@ -159,24 +161,28 @@ def journal(events, selected):
         )
     else:
         st.markdown(
-            '<div class="empty">Здесь появятся начало, длительность и участник каждого события.</div>',
+            '<div class="journal-head"><span>Начало</span><span>Событие</span><span>Участник</span></div>'
+            '<div class="empty"><b>Записей пока нет</b>'
+            '<span>Здесь появятся события, которые продлились дольше заданного минимума.</span></div>',
             unsafe_allow_html=True,
         )
-    st.markdown("##### По типам")
+    st.markdown("##### События по типам")
     high = max(1, max(counts.values(), default=0))
     parts = []
     for k in selected:
         parts.append(
-            f'<div class="bar"><span>{LABELS[k]}</span><div><i style="width:{counts[k] * 100 / high:.2f}%;background:{COLORS[k]}"></i></div><b>{counts[k]}</b></div>'
+            f'<div class="bar" style="--type-color:{COLORS[k]}">'
+            f'<span>{LABELS[k]}</span><div><i style="width:{counts[k] * 100 / high:.2f}%"></i></div>'
+            f'<b>{counts[k]}</b></div>'
         )
-    st.markdown("".join(parts), unsafe_allow_html=True)
+    st.markdown('<div class="breakdown">' + "".join(parts) + "</div>", unsafe_allow_html=True)
 
 
 def example():
     """Обезличенные результаты завершённого прогона, отдельно от журнала текущего сеанса."""
     st.markdown("#### Проверка по сценарию")
     st.caption(
-        "Постановочная запись одного участника. Для имитации камеры взят каждый 15-й кадр, всего 646 кадров. Лица не регистрировались."
+        "Постановочная запись с одним участником. Обработан каждый 15-й кадр, всего 646 кадров. База лиц не использовалась."
     )
     path = ROOT / "screenshots"
     st.image((path / "timeline.svg").read_text(encoding="utf-8"), width="stretch")
@@ -201,7 +207,7 @@ def example():
         )
     left, right = st.columns([1.55, 1], gap="large")
     with left:
-        st.markdown("#### Пять эпизодов за 5 минут 25 секунд")
+        st.markdown("#### Сравнение со сценарием")
         st.dataframe(
             pd.DataFrame(table),
             hide_index=True,
@@ -209,14 +215,14 @@ def example():
             column_config={"tIoU": st.column_config.NumberColumn(format="%.3f")},
         )
         st.caption(
-            "tIoU показывает, какую долю объединения интервалов занимает их пересечение. "
-            "Из 8,90 секунды с напитком в журнал попали 7,54 секунды. Больше всего пропусков в первом эпизоде с едой."
+            "Чем ближе tIoU к единице, тем точнее совпали интервалы. "
+            "Самое большое расхождение у первого эпизода с едой. В журнал попали 14,06 из 19,40 секунды."
         )
     with right:
         st.markdown("#### Кадр с отметкой модели")
         st.image(str(path / "detection.jpg"), width="stretch")
         st.caption(
-            "Кадр на отметке 00:51,2. На схеме оставлены только рамки человека и телефона."
+            "На отметке 00:51,2 обнаружены человек и телефон. Изображение участника скрыто."
         )
 
 

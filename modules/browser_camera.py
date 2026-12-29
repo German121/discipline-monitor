@@ -19,10 +19,10 @@ capture = st.components.v2.component(
         <div role="status"></div>
     """,
     css="""
-        .viewer {position:relative; overflow:hidden; border-radius:12px; background:#132a2b}
+        .viewer {position:relative; overflow:hidden; border-radius:4px; background:#182233}
         video {display:block;width:100%;height:auto;min-height:150px}
         canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-        [role=status] {font:14px/1.4 sans-serif;color:#6d3924}
+        [role=status] {font:14px/1.4 sans-serif;color:#993725}
     """,
     js=(ROOT / "modules" / "camera.js").read_text(encoding="utf-8"),
 )

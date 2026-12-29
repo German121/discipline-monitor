@@ -23,6 +23,7 @@ def check_cloud(browser):
         app = page.frame_locator('iframe[title="streamlitApp"]')
         expect(app.get_by_text("Через Streamlit", exact=True)).to_be_visible(timeout=90000)
         expect(app.get_by_text("MobileNetV3", exact=False)).to_be_visible(timeout=30000)
+        expect(app.get_by_text("Камера выключена", exact=True)).to_be_visible(timeout=30000)
         expect(app.get_by_text("С именем", exact=True)).to_be_visible(timeout=30000)
         app.get_by_role("button", name="Запустить").click(timeout=15000)
         expect(
@@ -123,6 +124,10 @@ with sync_playwright() as p:
         page.get_by_role("button", name="Очистить журнал").click()
         expect(page.get_by_text("Область просмотра", exact=True)).to_be_visible(timeout=15000)
         page.get_by_text("Камера", exact=True).first.click()
+        expect(page.get_by_text("Камера выключена", exact=True)).to_be_visible(timeout=15000)
+        page.set_viewport_size({"width": 1366, "height": 768})
+        page.screenshot(path=out / "camera.png", animations="disabled")
+        page.set_viewport_size({"width": 1540, "height": 1080})
         # Камера из тестовой сборки Chromium, без доступа к физическим устройствам.
         expect(page.get_by_text("Через Streamlit", exact=True)).to_be_visible()
         page.get_by_role("button", name="Запустить").click(timeout=15000)
@@ -146,6 +151,12 @@ with sync_playwright() as p:
         page.goto("http://127.0.0.1:8501/?camera=1")
         expect(page.get_by_text("Через Streamlit", exact=True)).to_be_visible(timeout=15000)
         expect(page.get_by_role("button", name="Запустить")).to_be_enabled()
+        mobile = browser.new_page(viewport={"width": 390, "height": 844}, locale="ru-RU")
+        mobile.goto("http://127.0.0.1:8501/?camera=1")
+        expect(mobile.get_by_text("Камера выключена", exact=True)).to_be_visible(timeout=20000)
+        expect(mobile.get_by_role("button", name="Запустить")).to_be_in_viewport()
+        mobile.screenshot(path=out / "phone.png", animations="disabled")
+        mobile.close()
     except Exception:
         for frame in page.frames[1:]:
             if "webrtc" in frame.url and not frame.is_detached():
